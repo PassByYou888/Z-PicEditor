@@ -81,7 +81,13 @@ R := EditImageWithZPicEditor('input.png', '/tmp/out.png');
 if R.Success then LoadImageForPreview(R.OutputFile);
 ```
 
-也可直接接入 `ImageEditorPool` 多编辑器选项池（已登记 `z-picedit`，默认优先）。详见 `docs/host-integration.md`。
+也可直接接入 `ImageEditorPool` 多编辑器选项池：**Z-PicEditor 是新增的可选项，不替换已有编辑器**。当前下拉框提供 3 个就绪选项，默认 `z-picedit`：
+
+- `z-picedit`：Z-PicEditor（日常图片编辑·Web 引擎，默认）
+- `paintfe-lf`：PaintFE-LF（轻量原生 GUI）
+- `lazpaint`：LazPaint（原生矢量/位图）
+
+三者统一按 `--return-output / --return-meta` 协议回传图片与状态，可在宿主下拉框自由切换。详见 `docs/host-integration.md`。
 
 ### 方式 B：iframe / WebView 嵌入
 

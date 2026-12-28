@@ -26,7 +26,7 @@ python3 mcp/z_picedit_mcp.py
 host/z-picedit-host <source.png> --return-output /tmp/out.png --return-meta /tmp/out.png.meta.json
 ```
 
-Click **Finish & Return** to write the edited image and `status=ok` meta; click **Cancel & Return** to write `status=cancelled` without an output file. Pascal hosts can use `pascal/ZPicEditorHost.pas`, or register the editor in `ImageEditorPool` (`z-picedit`). See `docs/host-integration.md` and screenshots `04`–`07`.
+Click **Finish & Return** to write the edited image and `status=ok` meta; click **Cancel & Return** to write `status=cancelled` without an output file. Pascal hosts can use `pascal/ZPicEditorHost.pas`, or register the editor in `ImageEditorPool` (`z-picedit`). Z-PicEditor is an **additional selectable option**, not a replacement: the pool currently offers three ready choices — `z-picedit` (default), `paintfe-lf` (PaintFE-LF lightweight native GUI) and `lazpaint` (LazPaint native vector/raster) — all using the same `--return-output / --return-meta` protocol and switchable from the host dropdown. See `docs/host-integration.md` and screenshots `04`–`07`.
 
 ### Option B: iframe / WebView
 

@@ -98,15 +98,20 @@ end;
 
 ### 3.2 接入 ImageEditorPool 多编辑器选项池
 
-`ImageEditorPool/src/ImageEditorPool.pas` 已登记 `z-picedit` 候选项（`iekWeb`），默认优先选择：
+`ImageEditorPool/src/ImageEditorPool.pas` 已登记 3 个就绪选项，默认优先选择 `z-picedit`；**Z-PicEditor 是新增选项，不替换已有 PaintFE-LF / LazPaint**：
+
+- `z-picedit`：Z-PicEditor（日常图片编辑·Web 引擎，`iekWeb`，默认）
+- `paintfe-lf`：PaintFE-LF（轻量原生 GUI，`iekNative`）
+- `lazpaint`：LazPaint（原生矢量/位图，`iekNative`）
 
 ```pascal
 FPool := TImageEditorPool.Create;
-FPool.RegisterBuiltins;                         // 含 z-picedit / paintfe-lf / lazyPaint
-R := FPool.EditImage('z-picedit', SourceFile, OutputFile);
+FPool.RegisterBuiltins;                         // 登记 z-picedit / paintfe-lf / lazpaint
+R := FPool.EditImage('z-picedit', SourceFile, OutputFile);  // 也可传 paintfe-lf 或 lazpaint
 ```
 
-`ResolveExecutable` 会依次检查环境变量 `Z_PICEDIT_HOST`、`PATH`、相对路径 `../../../Z-PicEditor/host/z-picedit-host`（相对 `demo/bin` 宿主程序）。
+- `ResolveExecutable` 会依次检查环境变量（`Z_PICEDIT_HOST` / `PAINTFE_LF_BIN` / `LAZPAINT_BIN`）、`PATH`、相对路径（相对 `demo/bin` 宿主程序；`z-picedit` 为 `../../../Z-PicEditor/host/z-picedit-host`）。
+- 宿主 Demo 初始日志应同时出现 `z-picedit（已就绪）`、`paintfe-lf（已就绪）`、`lazpaint（已就绪）`，并通过下拉框切换；三者在同一 `--return-output / --return-meta` 协议下分别验证 `status=ok` 并刷新宿主预览。
 
 ## 4. Linux 验证与截图
 
@@ -127,6 +132,9 @@ python3 tests/test_host_bridge.py
 
 # 2) Pascal/Lazarus 宿主端到端（需已构建 ImageEditorPool/demo/bin/HostEditorDemo）
 DISPLAY=:99.0 python3 tests/test_pascal_host_e2e.py
+
+# 3) 多编辑器选项池：宿主下拉切换 PaintFE-LF / LazPaint 并完成返回
+DISPLAY=:99.0 python3 tests/test_pool_editors_e2e.py
 ```
 
-测试覆盖：尺寸调整、水平翻转、完成回传 `status=ok`、取消回传 `status=cancelled` 且不产生输出文件、Pascal 宿主读取 meta 并刷新预览。
+测试覆盖：尺寸调整、水平翻转、完成回传 `status=ok`、取消回传 `status=cancelled` 且不产生输出文件、Pascal 宿主读取 meta 并刷新预览；以及多编辑器池中 `paintfe-lf`（960×640，37,067 字节）与 `lazpaint`（960×640，27,796 字节）的真实宿主下拉切换返回。
