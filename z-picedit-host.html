@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Z-PicEditor · Pascal 宿主内置图片编辑器</title>
+<style>
+  :root {
+    --z-bg: #0b1020;
+    --z-panel: #121a30;
+    --z-border: #26324d;
+    --z-text: #e8eefb;
+    --z-muted: #93a4c3;
+    --z-accent: #4f8cff;
+    --z-green: #2fbf71;
+    --z-red: #e55353;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--z-bg); color: var(--z-text); font-family: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", Arial, sans-serif; }
+  .host-shell { display: flex; flex-direction: column; width: 100%; height: 100%; }
+  .host-topbar {
+    height: 58px; flex: 0 0 58px; display: flex; align-items: center; gap: 12px;
+    padding: 0 16px; background: linear-gradient(90deg, #0d1428 0%, #15213d 65%, #172846 100%);
+    border-bottom: 1px solid var(--z-border);
+  }
+  .host-mark {
+    width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 18px; color: #fff; background: linear-gradient(135deg, #3b7cff, #7a5cff);
+    box-shadow: 0 2px 10px rgba(79, 140, 255, .35);
+  }
+  .host-title { font-size: 15px; font-weight: 700; letter-spacing: .2px; white-space: nowrap; }
+  .host-sub { font-size: 12px; color: var(--z-muted); margin-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 520px; }
+  .host-spacer { flex: 1 1 auto; }
+  .host-pill {
+    display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px; border-radius: 999px;
+    font-size: 12px; border: 1px solid var(--z-border); background: rgba(18, 26, 48, .9); color: var(--z-muted);
+  }
+  .host-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--z-accent); }
+  .host-pill.done { color: #b9f4d2; border-color: rgba(47, 191, 113, .45); }
+  .host-pill.done .dot { background: var(--z-green); }
+  .host-pill.error { color: #ffc7c7; border-color: rgba(229, 83, 83, .5); }
+  .host-pill.error .dot { background: var(--z-red); }
+  .host-cancel {
+    height: 32px; padding: 0 13px; border-radius: 7px; border: 1px solid #3b4866; background: #1a2440;
+    color: #dbe6fb; font-size: 12px; cursor: pointer;
+  }
+  .host-cancel:hover { background: #233153; }
+  .host-cancel:disabled { opacity: .45; cursor: default; }
+  .host-stage { position: relative; flex: 1 1 auto; min-height: 0; background: #0b1020; }
+  .host-stage iframe { display: block; width: 100%; height: 100%; border: 0; background: #1d1f21; }
+  .host-loading {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    background: rgba(11, 16, 32, .92); color: #c8d6f0; font-size: 13px; transition: opacity .2s ease; z-index: 5;
+  }
+  .host-loading.hidden { opacity: 0; pointer-events: none; }
+  .spinner { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #26324d; border-top-color: var(--z-accent); animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .host-success {
+    position: absolute; inset: 0; z-index: 8; display: none; align-items: center; justify-content: center;
+    background: rgba(8, 13, 26, .86); backdrop-filter: blur(3px);
+  }
+  .host-success.show { display: flex; }
+  .success-card {
+    width: 420px; max-width: calc(100% - 40px); padding: 28px 30px 24px; border-radius: 16px; text-align: center;
+    background: #131d35; border: 1px solid rgba(47, 191, 113, .45); box-shadow: 0 20px 60px rgba(0, 0, 0, .45);
+  }
+  .success-icon {
+    width: 54px; height: 54px; margin: 0 auto 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: rgba(47, 191, 113, .16); color: #5ee39b; font-size: 28px; font-weight: 800; border: 1px solid rgba(47, 191, 113, .5);
+  }
+  .success-card h2 { margin: 0 0 8px; font-size: 19px; }
+  .success-card p { margin: 0 0 18px; color: #a8b9d8; font-size: 13px; line-height: 1.6; }
+  .success-card button {
+    height: 36px; padding: 0 18px; border-radius: 8px; border: 0; cursor: pointer;
+    background: var(--z-green); color: #062515; font-weight: 700; font-size: 13px;
+  }
+</style>
+</head>
+<body>
+<div class="host-shell">
+  <header class="host-topbar">
+    <div class="host-mark">Z</div>
+    <div class="host-title">Z-PicEditor · 宿主内置图片编辑器</div>
+    <div class="host-sub" id="host-source">正在读取当前图片…</div>
+    <div class="host-spacer"></div>
+    <div class="host-pill" id="host-status"><span class="dot"></span><span id="host-status-text">编辑中</span></div>
+    <button class="host-cancel" id="host-cancel" type="button">取消并返回</button>
+  </header>
+  <main class="host-stage">
+    <div class="host-loading" id="host-loading">
+      <div class="spinner"></div>
+      <div>正在载入 Z-PicEditor 与宿主图片…</div>
+    </div>
+    <iframe id="editor-frame" src="/index.html?zhost=1&open=1" title="Z-PicEditor" allow="clipboard-read; clipboard-write"></iframe>
+    <div class="host-success" id="host-success">
+      <div class="success-card">
+        <div class="success-icon">✓</div>
+        <h2>已返回到 Pascal 宿主</h2>
+        <p id="host-success-detail">编辑结果已回传，可关闭此窗口并查看宿主刷新后的图片。</p>
+        <button type="button" id="host-success-close">关闭窗口</button>
+      </div>
+    </div>
+  </main>
+</div>
+<script>
+(function () {
+  'use strict';
+  var frame = document.getElementById('editor-frame');
+  var loading = document.getElementById('host-loading');
+  var statusPill = document.getElementById('host-status');
+  var statusText = document.getElementById('host-status-text');
+  var cancelBtn = document.getElementById('host-cancel');
+  var successBox = document.getElementById('host-success');
+  var successDetail = document.getElementById('host-success-detail');
+  var successClose = document.getElementById('host-success-close');
+  var sourceEl = document.getElementById('host-source');
+  var finished = false;
+  var returnedInfo = null;
+
+  function setStatus(text, mode) {
+    statusText.textContent = text;
+    statusPill.classList.remove('done', 'error');
+    if (mode === 'done') statusPill.classList.add('done');
+    if (mode === 'error') statusPill.classList.add('error');
+  }
+
+  fetch('/__zpe_info__', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (info) {
+    if (info && info.name) {
+      var dims = (info.width && info.height) ? ' · ' + info.width + '×' + info.height : '';
+      sourceEl.textContent = '当前图片：' + info.name + dims + ' · 编辑完成后点击右上角「完成并返回」';
+    }
+  }).catch(function () {});
+
+  frame.addEventListener('load', function () {
+    window.setTimeout(function () { loading.classList.add('hidden'); }, 500);
+  });
+
+  window.addEventListener('message', async function (ev) {
+    var data = ev.data;
+    if (!data || data.type !== 'z-picedit:result' || !data.blob) return;
+    if (finished) return;
+    finished = true;
+    cancelBtn.disabled = true;
+    setStatus('正在回传…');
+    try {
+      var resp = await fetch('/__zpe_result__', {
+        method: 'POST',
+        headers: {
+          'Content-Type': data.mime || data.blob.type || 'application/octet-stream',
+          'X-ZPE-Filename': encodeURIComponent(data.fileName || 'z-picedit-export.png')
+        },
+        body: data.blob
+      });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      var info = await resp.json();
+      returnedInfo = info;
+      setStatus('已完成', 'done');
+      var detail = '已返回 ' + (info.fileName || data.fileName) + '（' + Number(info.bytes || data.blob.size) + ' 字节）';
+      if (info.width && info.height) detail += '，' + info.width + '×' + info.height;
+      successDetail.textContent = detail + '。可关闭此窗口，Pascal 宿主已收到结果并刷新预览。';
+      successBox.classList.add('show');
+    } catch (err) {
+      finished = false;
+      cancelBtn.disabled = false;
+      setStatus('回传失败', 'error');
+      successDetail.textContent = '回传失败：' + (err && err.message ? err.message : err);
+      successBox.classList.add('show');
+    }
+  });
+
+  cancelBtn.addEventListener('click', function () {
+    if (finished) return;
+    finished = true;
+    cancelBtn.disabled = true;
+    navigator.sendBeacon('/__zpe_cancel__', 'cancel');
+    setStatus('已取消', 'error');
+    successDetail.textContent = '已取消编辑并返回宿主，宿主将保留原图不变。';
+    document.querySelector('.success-icon').textContent = '×';
+    successBox.classList.add('show');
+  });
+
+  successClose.addEventListener('click', function () {
+    window.close();
+  });
+
+  window.addEventListener('beforeunload', function () {
+    if (!finished) navigator.sendBeacon('/__zpe_cancel__', 'cancel');
+  });
+})();
+</script>
+</body>
+</html>
