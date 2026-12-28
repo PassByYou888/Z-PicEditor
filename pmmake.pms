@@ -1,0 +1,16 @@
+# Z-PicEditor project descriptor for PascalMake (pmmake).
+# This is a Web + Python tool: there are no Pascal/LCL projects in this repository.
+# Runtime/build/test entry points are:
+#   npm ci && npm run build
+#   python3 scripts/z_picedit.py --open tests/assets/sample.png
+#   python3 tests/test_mcp.py
+#   python3 tests/test_web_e2e.py
+
+defaults begin
+  modes       = Release;
+  defaultmode = Release;
+  optimize    = 2;
+  debuginfo   = off;
+  emitpaths   = off;
+  scan        = off;
+end
