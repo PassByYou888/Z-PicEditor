@@ -7,6 +7,7 @@ Z-PicEditor is a practical everyday image editor built on [miniPaint 5.0.1](http
 - Branded top quick bar: Open, Resize, Rotate Left/Right, Flip H/V, Levels, Vibrance.
 - **Finish & Export** button (PNG/JPG/WEBP). In host mode (`?zhost=1`) it becomes **Finish & Return** and posts `{type:'z-picedit:result', fileName, mime, blob}` to the parent window.
 - Retains miniPaint editing capabilities: layers, selections, brushes, crop, filters, history.
+- **Pascal/Lazarus host bridge**: `host/z-picedit-host` + `pascal/ZPicEditorHost.pas` using the standard `--return-output/--return-meta` protocol, with no WebKit dependency.
 - **MCP stdio server** (Pillow): info, single image edit, batch edit, presets.
 - Local static server; images never leave the machine.
 
@@ -19,6 +20,16 @@ python3 mcp/z_picedit_mcp.py
 
 ## Host Integration
 
+### Option A: Host Bridge (Pascal/Lazarus and Linux hosts)
+
+```bash
+host/z-picedit-host <source.png> --return-output /tmp/out.png --return-meta /tmp/out.png.meta.json
+```
+
+Click **Finish & Return** to write the edited image and `status=ok` meta; click **Cancel & Return** to write `status=cancelled` without an output file. Pascal hosts can use `pascal/ZPicEditorHost.pas`, or register the editor in `ImageEditorPool` (`z-picedit`). See `docs/host-integration.md` and screenshots `04`–`07`.
+
+### Option B: iframe / WebView
+
 Load `index.html?zhost=1` in a WebView/iframe, then listen for `z-picedit:result` messages. The page exposes `window.miniPaint` (open/export/save) and `window.ZPicEditor` (quick actions, exportBlob, exportDataURL, finish).
 
 ## Build & Test
@@ -27,6 +38,8 @@ Load `index.html?zhost=1` in a WebView/iframe, then listen for `z-picedit:result
 npm ci && npm run build
 python3 tests/test_mcp.py
 python3 tests/test_web_e2e.py
+python3 tests/test_host_bridge.py
+DISPLAY=:99.0 python3 tests/test_pascal_host_e2e.py
 ```
 
 ## Docs

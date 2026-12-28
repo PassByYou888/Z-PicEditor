@@ -1,10 +1,13 @@
 # Z-PicEditor project descriptor for PascalMake (pmmake).
-# This is a Web + Python tool: there are no Pascal/LCL projects in this repository.
+# This is a Web + Python + Pascal host bridge tool. The Pascal integration unit is pascal/ZPicEditorHost.pas.
 # Runtime/build/test entry points are:
 #   npm ci && npm run build
 #   python3 scripts/z_picedit.py --open tests/assets/sample.png
 #   python3 tests/test_mcp.py
 #   python3 tests/test_web_e2e.py
+#   python3 tests/test_host_bridge.py
+#   python3 tests/test_pascal_host_e2e.py  # requires ImageEditorPool/demo/bin/HostEditorDemo
+#   host/z-picedit-host <source> --return-output <out> --return-meta <meta>
 
 defaults begin
   modes       = Release;

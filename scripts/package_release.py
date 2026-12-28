@@ -13,6 +13,7 @@ INCLUDE_FILES = [
     "index.html",
     "z-picedit.css",
     "z-picedit.js",
+    "z-picedit-host.html",
     "README.md",
     "README_en.md",
     "CHANGELOG.md",
@@ -28,6 +29,8 @@ INCLUDE_DIRS = [
     "images",
     "scripts",
     "mcp",
+    "host",
+    "pascal",
     "docs",
     "tests/assets",
 ]
@@ -44,12 +47,22 @@ def add_path(zf: zipfile.ZipFile, path: Path, arc_prefix: str) -> None:
     elif path.is_file():
         if path.name in SKIP_NAMES or path.suffix in SKIP_SUFFIXES:
             return
-        zf.write(path, arc_prefix)
+        write_member(zf, path, arc_prefix)
+
+
+def write_member(zf: zipfile.ZipFile, path: Path, arcname: str) -> None:
+    info = zipfile.ZipInfo.from_file(path, arcname)
+    if path.suffix in {".py", ".sh"} or path.name in {"z-picedit-host", "z-picedit"}:
+        info.external_attr = (0o100755 << 16) | 0o022
+    else:
+        info.external_attr = (0o100644 << 16) | 0o022
+    info.compress_type = zipfile.ZIP_DEFLATED
+    zf.writestr(info, path.read_bytes(), compresslevel=9)
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--version", default="0.1.0")
+    ap.add_argument("--version", default="0.2.0")
     ap.add_argument("--out-dir", default=str(ROOT / "release" / "dist"))
     args = ap.parse_args()
 
@@ -62,7 +75,7 @@ def main() -> int:
         for rel in INCLUDE_FILES:
             p = ROOT / rel
             if p.exists():
-                zf.write(p, f"{prefix}/{rel}")
+                write_member(zf, p, f"{prefix}/{rel}")
         for rel in INCLUDE_DIRS:
             p = ROOT / rel
             if p.exists():

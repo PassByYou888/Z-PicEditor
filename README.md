@@ -7,6 +7,7 @@ Z-PicEditor 是基于 [miniPaint 5.0.1](https://github.com/viliusle/miniPaint)�
 - 顶部 **Z-PicEditor 快捷栏**：打开图片、调整大小、左转/右转、水平/垂直翻转、色阶、自然饱和度。
 - **完成并导出**：一键导出 PNG / JPG / WEBP；嵌入宿主（`?zhost=1`）时按钮变为“完成并返回”，通过 `postMessage` 回传 Blob。
 - 保留 miniPaint 的完整编辑能力：图层、选区、画笔、裁剪、滤镜、历史记录等。
+- **Pascal/Lazarus 宿主桥接**：`host/z-picedit-host` + `pascal/ZPicEditorHost.pas`，按统一 `--return-output/--return-meta` 协议完成并返回，不依赖 WebKit。
 - 配套 **MCP stdio 服务**（Pillow 后端）：无界面裁剪、缩放、旋转、翻转、亮度/对比度/饱和度/锐度调整与批量编辑。
 - **本地运行**：Python 标准库静态服务器，图片不上传云端。
 
@@ -44,9 +45,45 @@ python3 mcp/z_picedit_mcp.py
 
 ![编辑后](docs/screenshots/03_z_picedit_after_edit.png)
 
-截图仅截取 Z-PicEditor 单窗口客户区，无系统任务栏、无鼠标指针、无豆包或账号信息。
+**宿主包装页内嵌编辑（Host Bridge）**
 
-## 宿主集成（Linux / WebView / iframe）
+![宿主编辑](docs/screenshots/04_z_picedit_host_editor.png)
+
+**完成并返回后的宿主成功提示**
+
+![返回提示](docs/screenshots/05_z_picedit_host_returned.png)
+
+**Lazarus 宿主 Demo 初始界面（默认选择 z-picedit）**
+
+![Pascal宿主初始](docs/screenshots/06_pascal_host_demo_initial.png)
+
+**Lazarus 宿主收到 status=ok 并刷新为 480×320 预览**
+
+![Pascal宿主刷新](docs/screenshots/07_pascal_host_demo_after_return.png)
+
+截图仅截取 Z-PicEditor 单窗口客户区、单页面视口或 Lazarus 宿主单窗口，无系统任务栏、无鼠标指针、无豆包或账号信息。
+
+## 宿主集成（Linux / Pascal / WebView / iframe）
+
+### 方式 A：Host Bridge（推荐，Pascal/Lazarus 与 Linux 宿主）
+
+```bash
+host/z-picedit-host <source.png> --return-output /tmp/out.png --return-meta /tmp/out.png.meta.json
+```
+
+在编辑器顶部点击「完成并返回」后写出图片与 meta（`status=ok`）；点击「取消并返回」写入 `status=cancelled` 且不产生输出文件。
+
+Pascal 宿主可直接使用 `pascal/ZPicEditorHost.pas`：
+
+```pascal
+uses ZPicEditorHost;
+R := EditImageWithZPicEditor('input.png', '/tmp/out.png');
+if R.Success then LoadImageForPreview(R.OutputFile);
+```
+
+也可直接接入 `ImageEditorPool` 多编辑器选项池（已登记 `z-picedit`，默认优先）。详见 `docs/host-integration.md`。
+
+### 方式 B：iframe / WebView 嵌入
 
 1. 宿主内嵌 `index.html?zhost=1`，或直接调用页面 API：
 
@@ -115,8 +152,10 @@ npm run build
 
 ```bash
 python3 tests/test_mcp.py
-python3 tests/test_web_e2e.py   # 需要 Playwright + Chromium
-python3 tests/agenthub_e2e.py   # 真实 Z-AgentHub 端到端（需 Z-AgentHub 目录）
+python3 tests/test_web_e2e.py        # 需要 Playwright + Chromium
+python3 tests/test_host_bridge.py    # Host Bridge 完成/取消协议
+DISPLAY=:99.0 python3 tests/test_pascal_host_e2e.py  # Pascal 宿主端到端
+python3 tests/agenthub_e2e.py        # 真实 Z-AgentHub 端到端（需 Z-AgentHub 目录）
 ```
 
 ## 目录结构
@@ -127,7 +166,11 @@ Z-PicEditor/
 ├── z-picedit.css / .js       # 顶部快捷栏、宿主桥接、导出逻辑
 ├── dist/                     # 已构建前端 bundle
 ├── src/                      # miniPaint 源码（main.js 暴露 ZApp/ZGUI）
+├── z-picedit-host.html       # 宿主包装页（iframe + 完成/取消回传）
+├── host/z-picedit-host       # Host Bridge 启动脚本（统一返回协议）
+├── pascal/ZPicEditorHost.pas # Pascal/Lazarus 宿主桥接单元
 ├── scripts/z_picedit.py      # 本地启动器（静态服务 + 可选自动打开图片/浏览器）
+├── scripts/z_picedit_host.py # Host Bridge runner（本地 HTTP + 文件/meta 回传）
 ├── mcp/z_picedit_mcp.py      # MCP stdio 服务（Pillow）
 ├── tests/                    # 真实 E2E 测试与样例图
 ├── docs/                     # 产品、设计、UI、验证文档与截图

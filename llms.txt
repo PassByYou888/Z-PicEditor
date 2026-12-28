@@ -9,7 +9,17 @@ python3 scripts/z_picedit.py --open tests/assets/sample.png
 # 默认 http://127.0.0.1:8765/index.html
 ```
 
-宿主嵌入使用 `index.html?zhost=1`，监听 `window.message` 的 `{type:'z-picedit:result', fileName, mime, blob}`。
+宿主嵌入可使用两种方式：
+
+1. Host Bridge（Pascal/Lazarus 与 Linux 宿主推荐）：
+
+```bash
+host/z-picedit-host input.png --return-output out.png --return-meta out.png.meta.json
+```
+
+完成后输出图片与 meta（`status=ok|cancelled|error`）。Pascal 单元：`pascal/ZPicEditorHost.pas`（`EditImageWithZPicEditor`），或接入 `ImageEditorPool` 的 `z-picedit` 候选项。
+
+2. WebView/iframe：加载 `index.html?zhost=1`，监听 `window.message` 的 `{type:'z-picedit:result', fileName, mime, blob}`。
 
 ## 页面 API
 

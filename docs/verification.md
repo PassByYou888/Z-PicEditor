@@ -44,6 +44,10 @@
 - `docs/screenshots/01_z_picedit_initial.png`：初始界面，已打开样例图
 - `docs/screenshots/02_z_picedit_resize_dialog.png`：调整大小对话框
 - `docs/screenshots/03_z_picedit_after_edit.png`：480×320 水平翻转结果
+- `docs/screenshots/04_z_picedit_host_editor.png`：Host Bridge 包装页内嵌 Z-PicEditor 编辑界面（1440×900 单视口）
+- `docs/screenshots/05_z_picedit_host_returned.png`：完成并返回后的宿主成功提示（1440×900 单视口）
+- `docs/screenshots/06_pascal_host_demo_initial.png`：Lazarus 宿主 Demo 初始界面（1060×760 单窗口）
+- `docs/screenshots/07_pascal_host_demo_after_return.png`：Pascal 宿主刷新为 480×320 预览并显示回传字段（1060×760 单窗口）
 
 ## 4. Z-AgentHub 真实端到端
 
@@ -67,6 +71,32 @@
 - `pmmake.exe pmmake.pms --dry-run`：rc=0，`projects=0 dproj=0 lpi=0 failed=0 warnings=1`（本仓库为 Web + Python 工具，无 Pascal 工程，pms 作为项目描述登记）。
 - Web UI 浏览器实测在 Linux `vm` 完成（见 §1）；Windows 未重跑浏览器截图。
 
-## 6. 结论
+## 6. Host Bridge 真实协议 E2E（v0.2.0）
 
-Web 工具与 MCP 双路径均真实跑通；Z-AgentHub 标准后台链路 6/6 通过；日常图片编辑能力已集成，满足 Z 系工具生产工艺的运行与证据要求。发布回读记录见 WorkLog 与 `pmmake.pms`。
+命令：`python3 tests/test_host_bridge.py`
+
+1. 启动 `scripts/z_picedit_host.py`（`--no-browser`），Playwright 打开 `z-picedit-host.html`；iframe 加载 960×640 样例图。
+2. iframe 内点击调整大小 480 → 水平翻转 →「完成并返回」。
+3. 宿主包装页收到 `postMessage` 并 POST `/__zpe_result__`；runner 写出 PNG 与 meta：`status=ok`、`format=png`、`480×320`、`bytes=94298`，输出文件真实存在。
+4. 取消流程：点击宿主栏「取消并返回」，meta 为 `status=cancelled`，且不产生输出文件。
+5. 页面 `pageerror` 数量为 0。
+
+结果：`HOST BRIDGE E2E PASS: ok resize/flip/return/480x320 + cancel/no-output`
+
+## 7. Pascal/Lazarus 宿主端到端（v0.2.0）
+
+环境：Linux Xvfb `:99.0`，Lazarus 4.2.0 / FPC 3.2.2，`ImageEditorPool/demo/bin/HostEditorDemo` 已重新编译。
+
+命令：`DISPLAY=:99.0 python3 tests/test_pascal_host_e2e.py`
+
+1. 启动 Lazarus LCL 宿主 Demo（`.lfm/.pas` 成对），默认编辑器下拉项为 `z-picedit`，日志显示 `z-picedit（已就绪）`。
+2. xdotool 点击宿主「编辑图片」；宿主按统一协议拉起 `Z-PicEditor/host/z-picedit-host`，参数含 `--return-output` 与 `--return-meta`。
+3. 通过 CDP 驱动嵌入的 Z-PicEditor：调整大小 480 → 水平翻转 →「完成并返回」；宿主包装页显示「已返回到 Pascal 宿主」。
+4. 宿主 `TImageEditorPool.EditImage` 读取 meta：`status=ok`、`480×320`、`94298` 字节；日志输出「返回状态：ok」「返回图片：…（480×320，94298 字节，格式 png）」。
+5. 宿主预览从 960×640 样例图刷新为 480×320 水平翻转结果（截图 07）。
+
+结果：`PASCAL HOST E2E PASS: /tmp/editor_pool_…png 480 320 94298`
+
+## 8. 结论
+
+Web 工具、MCP、Host Bridge 与 Pascal/Lazarus 宿主四路径均真实跑通；Z-AgentHub 标准后台链路 6/6 通过；日常图片编辑与宿主完成返回闭环已集成，满足 Z 系工具生产工艺的运行与证据要求。发布回读记录见 WorkLog 与 `pmmake.pms`。

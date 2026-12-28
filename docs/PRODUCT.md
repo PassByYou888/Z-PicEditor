@@ -38,6 +38,7 @@ Z-PicEditor 是给 Z 系宿主桌面应用直接嵌入的**日常图片编辑器
 
 - Web UI 真实打开图片、执行缩放/翻转/导出，输出文件尺寸正确。
 - MCP 的 initialize / ping / tools/list / tools/call 全部真实跑通。
-- 三张 P0 单窗口截图无敏感信息。
+- 单窗口/单视口截图（Web 编辑、宿主桥接、Pascal 宿主）无敏感信息。
 - 具备 PRODUCT / DESIGN / UI_DESIGN / verification / llms.txt / pmmake.pms。
-- 完成 GitHub/Gitee v0.1.0 发布、zpascal.net 透明推送、知识库回写、Z-UpdateCenter 登记说明。
+- v0.2.0：Host Bridge + Pascal/Lazarus 宿主单元 + ImageEditorPool 默认候选接入，真实端到端完成返回与宿主刷新。
+- 完成 GitHub/Gitee v0.2.0 发布、zpascal.net 透明推送、知识库回写、Z-UpdateCenter 登记更新。
