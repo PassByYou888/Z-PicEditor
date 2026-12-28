@@ -62,7 +62,7 @@ def write_member(zf: zipfile.ZipFile, path: Path, arcname: str) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--version", default="0.2.0")
+    ap.add_argument("--version", default="0.2.1")
     ap.add_argument("--out-dir", default=str(ROOT / "release" / "dist"))
     args = ap.parse_args()
 

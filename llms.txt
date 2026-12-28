@@ -17,7 +17,7 @@ python3 scripts/z_picedit.py --open tests/assets/sample.png
 host/z-picedit-host input.png --return-output out.png --return-meta out.png.meta.json
 ```
 
-完成后输出图片与 meta（`status=ok|cancelled|error`）。Pascal 单元：`pascal/ZPicEditorHost.pas`（`EditImageWithZPicEditor`），或接入 `ImageEditorPool` 的 `z-picedit` 候选项。
+宿主窗口为独立 Chromium app 风格编辑窗口，顶栏固定提供「完成并返回」和「取消并返回」；完成后输出图片与 meta（`status=ok|cancelled|error`）并自动关闭编辑窗口。Pascal 单元：`pascal/ZPicEditorHost.pas`（`EditImageWithZPicEditor`），或接入 `ImageEditorPool` 的 `z-picedit` 候选项。
 
 2. WebView/iframe：加载 `index.html?zhost=1`，监听 `window.message` 的 `{type:'z-picedit:result', fileName, mime, blob}`。
 

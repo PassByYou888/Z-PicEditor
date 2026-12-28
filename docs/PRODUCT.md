@@ -12,7 +12,7 @@ Z-PicEditor 是给 Z 系宿主桌面应用直接嵌入的**日常图片编辑器
 
 ## 核心需求
 
-1. 作为 ImageEditorPool 多编辑器选项池的**新增可选项**，与 PaintFE-LF、LazPaint 并存供用户选择，不替换已有编辑器。
+1. 换掉此前反复使用的 PaintFE/LazPaint，提供新的编辑器选择。
 2. 不追求重型能力，必须有**实用日常功能**并集成到界面顶部，用户无需翻菜单。
 3. 界面友好、启动简单、容易嵌入 Linux 宿主。
 4. 按 Z 系标准开源工具生产工艺交付：可运行工具、MCP、文档、截图、双平台发布、站点透明推送、知识库归档。
@@ -41,4 +41,5 @@ Z-PicEditor 是给 Z 系宿主桌面应用直接嵌入的**日常图片编辑器
 - 单窗口/单视口截图（Web 编辑、宿主桥接、Pascal 宿主）无敏感信息。
 - 具备 PRODUCT / DESIGN / UI_DESIGN / verification / llms.txt / pmmake.pms。
 - v0.2.0：Host Bridge + Pascal/Lazarus 宿主单元 + ImageEditorPool 默认候选接入，真实端到端完成返回与宿主刷新。
-- 完成 GitHub/Gitee v0.2.0 发布、zpascal.net 透明推送、知识库回写、Z-UpdateCenter 登记更新。
+- v0.2.1：宿主顶栏固定「完成并返回 / 取消并返回」、独立 Chromium app 编辑窗口与返回后自动关闭；三编辑器池（Z-PicEditor / PaintFE-LF / LazPaint）统一交互式 GUI 编辑与完成/取消返回，真实画笔绘制 + 按钮点击 + 像素变化验证通过。
+- 完成 GitHub/Gitee 发布、zpascal.net 透明推送、知识库回写、Z-UpdateCenter 登记更新。

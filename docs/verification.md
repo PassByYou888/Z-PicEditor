@@ -48,6 +48,10 @@
 - `docs/screenshots/05_z_picedit_host_returned.png`：完成并返回后的宿主成功提示（1440×900 单视口）
 - `docs/screenshots/06_pascal_host_demo_initial.png`：Lazarus 宿主 Demo 初始界面（1060×760 单窗口；下拉默认 z-picedit，日志三条 all ready：z-picedit / paintfe-lf / lazpaint）
 - `docs/screenshots/07_pascal_host_demo_after_return.png`：Pascal 宿主刷新为 480×320 预览并显示回传字段（1060×760 单窗口）
+- `docs/screenshots/08_pascal_host_demo_cancelled.png`：Pascal 宿主收到取消并保留原图（1060×760 单窗口）
+- `docs/screenshots/09_z_picedit_host_window.png`：独立 Chromium app 编辑窗口，顶栏「完成并返回 / 取消并返回」（1440×900 单窗口）
+- `docs/ImageEditorPool/screenshots/02_lazpaint_host_editor.png`、`04_paintfe_host_editor.png`：原生编辑器改版按钮与真实笔迹
+- `docs/ImageEditorPool/screenshots/03_host_demo_after_return.png`、`05_host_demo_after_return_paintfe.png`：原生编辑器返回后宿主刷新
 
 ## 4. Z-AgentHub 真实端到端
 
@@ -97,19 +101,33 @@
 
 结果：`PASCAL HOST E2E PASS: /tmp/editor_pool_…png 480 320 94298`
 
-## 8. ImageEditorPool 多编辑器选项回归（v0.2.0）
+## 8. 交互式 GUI 闭环验证（v0.2.1，三编辑器全部改造）
 
-环境：Linux Xvfb `:99.0`，`ImageEditorPool` 已补齐 `third_party/paintfe-lf/paintfe-lf` 改版 GUI 与 `third_party/lazpaint/.../lazpaint`，`HostEditorDemo` 初始日志三条均为「已就绪」。
+目标：宿主点击按钮后必须弹出**专业编辑器 GUI**，用户在编辑器里真实绘制/编辑，完成后点击编辑器自己的返回按钮；取消则不改原图。不是只调用图片处理 API。
 
-命令：`DISPLAY=:99.0 python3 tests/test_pool_editors_e2e.py`
+### 8.1 Z-PicEditor（Chromium 独立编辑窗口）
 
-1. 启动宿主 Demo，确认下拉默认 `z-picedit`，日志同时显示 `z-picedit`、`paintfe-lf`、`lazpaint` 三项已就绪。
-2. 下拉切换 `paintfe-lf` → 点击「编辑图片」→ PaintFE 窗口 `Ctrl+Enter` 完成并返回 → meta `status=ok`、960×640、37,067 字节，宿主刷新预览。
-3. 下拉切换 `lazpaint` → 点击「编辑图片」→ LazPaint 窗口 `Ctrl+Enter` 完成并返回 → meta `status=ok`、960×640、27,796 字节，宿主刷新预览。
-4. 三个编辑器统一使用 `--return-output / --return-meta` 协议；Z-PicEditor 默认路径由 §7 覆盖。
+- 真机启动：`HostEditorDemo` 默认选择 `z-picedit` → 点击「编辑图片」→ `z_picedit_host.py` 以 `/usr/local/bin/chromium --app=... --window-size=1440,900 --test-type` 打开独立编辑窗口，窗口标题 `Z-PicEditor · Pascal 宿主内置图片编辑器`；顶栏固定「完成并返回」「取消并返回」，截图 09。
+- 完成路径：`DISPLAY=:99 python3 tests/test_pascal_host_e2e.py` 真实点击宿主「编辑图片」→ 包装页内调整大小 480 → 水平翻转 → 点击顶栏 `#host-finish` → 宿主收到 `status=ok`、`480×320`、`94298` 字节，截图 07；窗口返回后自动关闭。
+- 取消路径：`DISPLAY=:99 python3 tests/test_pascal_host_cancel_e2e.py` 打开后点击顶栏 `#host-cancel` → meta `status=cancelled`、无输出图片、宿主日志「返回状态：cancelled（直接关闭编辑器，未修改宿主图片）」，截图 08。
 
-结果：`POOL EDITORS E2E PASS: paintfe-lf, lazpaint`。
+结果：`PASCAL HOST E2E PASS` 与 `PASCAL HOST CANCEL E2E PASS` 均通过。
+
+### 8.2 PaintFE-LF 与 LazPaint（ImageEditorPool 原生 GUI）
+
+命令：`python3 ImageEditorPool/tests/test_pool_editors_e2e.py`（仓库内同步副本：`tests/test_pool_editors_e2e.py`）
+
+测试真实启动 Lazarus 宿主，下拉切换 PaintFE-LF / LazPaint，打开原生 GUI 后用画笔工具绘制真实笔迹，再点击编辑器自己的「完成并返回」或「取消并返回」：
+
+| 编辑器 | 完成返回 | 取消返回 |
+| --- | --- | --- |
+| PaintFE-LF | 960×640、39317 字节、`changed=2378px`（笔迹真实写入导出图） | `status=cancelled`，无输出图片 |
+| LazPaint | 960×640、34588 字节、`changed=2062px`（笔迹真实写入导出图） | `status=cancelled`，无输出图片 |
+
+结果：`POOL INTERACTIVE GUI E2E PASS: paintfe-lf + lazpaint (finish/cancel)`。
+
+实现补充：PaintFE-LF 新增「取消并返回」按钮与宿主模式窗口标题，并修复宿主返回导出时忽略实时工具预览的问题（`src/io.rs` 在存在 live preview 时跳过 deep-pixel 快速路径，改用带预览的合成）；LazPaint 在顶部工具栏并排新增「取消并返回」。两个原生二进制均已重新编译并替换到 `ImageEditorPool/third_party/`。相关补丁与说明归档在 `docs/ImageEditorPool/`。
 
 ## 9. 结论
 
-Web 工具、MCP、Host Bridge 与 Pascal/Lazarus 宿主四路径均真实跑通；Z-AgentHub 标准后台链路 6/6 通过；ImageEditorPool 的 3 个编辑器选项（z-picedit 默认、paintfe-lf、lazpaint）均可真实拉起、编辑、完成返回并刷新宿主预览；Z-PicEditor 作为新增选项与现有编辑器并存，不替换已有选项。日常图片编辑与宿主完成返回闭环已集成，满足 Z 系工具生产工艺的运行与证据要求。发布回读记录见 WorkLog 与 `pmmake.pms`。
+Web 工具、MCP、Host Bridge 与 Pascal/Lazarus 宿主四路径均真实跑通；Z-AgentHub 标准后台链路 6/6 通过；ImageEditorPool 的 3 个编辑器选项（z-picedit 默认、paintfe-lf、lazpaint）均可真实拉起、编辑、完成返回并刷新宿主预览；v0.2.1 起三者全部完成「弹出专业 GUI → 用户交互编辑 → 点编辑器按钮完成/取消 → 返回宿主」的交互闭环，并通过真实画笔绘制、按钮点击、像素差异校验端到端验证。Z-PicEditor 作为新增选项与现有编辑器并存，不替换已有选项。发布回读记录见 WorkLog 与 `pmmake.pms`。

@@ -6,6 +6,7 @@ Z-PicEditor is a practical everyday image editor built on [miniPaint 5.0.1](http
 
 - Branded top quick bar: Open, Resize, Rotate Left/Right, Flip H/V, Levels, Vibrance.
 - **Finish & Export** button (PNG/JPG/WEBP). In host mode (`?zhost=1`) it becomes **Finish & Return** and posts `{type:'z-picedit:result', fileName, mime, blob}` to the parent window.
+- **Interactive host window**: the host-located window opens as a dedicated Chromium app window with a fixed top bar containing **Finish & Return** and **Cancel & Return**; returning writes the image/meta and closes the window automatically.
 - Retains miniPaint editing capabilities: layers, selections, brushes, crop, filters, history.
 - **Pascal/Lazarus host bridge**: `host/z-picedit-host` + `pascal/ZPicEditorHost.pas` using the standard `--return-output/--return-meta` protocol, with no WebKit dependency.
 - **MCP stdio server** (Pillow): info, single image edit, batch edit, presets.
@@ -26,7 +27,7 @@ python3 mcp/z_picedit_mcp.py
 host/z-picedit-host <source.png> --return-output /tmp/out.png --return-meta /tmp/out.png.meta.json
 ```
 
-Click **Finish & Return** to write the edited image and `status=ok` meta; click **Cancel & Return** to write `status=cancelled` without an output file. Pascal hosts can use `pascal/ZPicEditorHost.pas`, or register the editor in `ImageEditorPool` (`z-picedit`). Z-PicEditor is an **additional selectable option**, not a replacement: the pool currently offers three ready choices — `z-picedit` (default), `paintfe-lf` (PaintFE-LF lightweight native GUI) and `lazpaint` (LazPaint native vector/raster) — all using the same `--return-output / --return-meta` protocol and switchable from the host dropdown. See `docs/host-integration.md` and screenshots `04`–`07`.
+Click **Finish & Return** to write the edited image and `status=ok` meta and auto-close the editor window; click **Cancel & Return** to write `status=cancelled` without an output file. Pascal hosts can use `pascal/ZPicEditorHost.pas`, or register the editor in `ImageEditorPool` (`z-picedit`). See `docs/host-integration.md` and screenshots `04`–`09`.
 
 ### Option B: iframe / WebView
 
@@ -40,6 +41,8 @@ python3 tests/test_mcp.py
 python3 tests/test_web_e2e.py
 python3 tests/test_host_bridge.py
 DISPLAY=:99.0 python3 tests/test_pascal_host_e2e.py
+DISPLAY=:99.0 python3 tests/test_pascal_host_cancel_e2e.py
+python3 ../ImageEditorPool/tests/test_pool_editors_e2e.py
 ```
 
 ## Docs

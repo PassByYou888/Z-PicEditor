@@ -2,10 +2,10 @@
 
 Z-PicEditor 提供两条宿主集成路径，按宿主形态选择：
 
-- **Host Bridge（推荐，v0.2.0 新增）**：Linux 桌面应用、Pascal/Lazarus 及无 WebView 依赖的任意宿主；按统一返回协议拉起 `host/z-picedit-host`，完成编辑后读取输出图片与 meta JSON。
-- **iframe / WebView 嵌入**：Electron、Qt WebEngine、已有 WebView 的宿主；内嵌 `index.html?zhost=1`，监听 `postMessage` 的 `z-picedit:result`。
+- **Host Bridge（推荐，v0.2.0 新增）**：面向 Linux 桌面应用、Pascal/Lazarus 与无 WebView 依赖的任意宿主；宿主按统一返回协议拉起 `host/z-picedit-host`，完成后读取输出图片与 meta JSON。
+- **iframe / WebView 嵌入**：面向 Electron、Qt WebEngine 或已有 WebView 的宿主；内嵌 `index.html?zhost=1`，监听 `postMessage` 的 `z-picedit:result`。
 
-Host Bridge 使用系统浏览器承载编辑器窗口，不依赖 WebKitGTK；宿主只需要能启动子进程、等待退出并读取文件。
+Host Bridge 使用系统 Chromium 以独立 `--app` 窗口承载编辑器（1440×900，无地址栏；`--test-type` 抑制浏览器提示条），不依赖 WebKitGTK；找不到 Chromium 时回退默认浏览器。宿主只需要能启动子进程、等待退出并读取文件。
 
 ## 1. 统一返回协议
 
@@ -23,8 +23,8 @@ Host Bridge 使用系统浏览器承载编辑器窗口，不依赖 WebKitGTK；�
 
 | 用户操作 | 输出文件 | meta `status` |
 | --- | --- | --- |
-| 点击 Z 快捷栏「完成并返回」 | 写出编辑后的图片 | `ok` |
-| 点击宿主栏「取消并返回」或关闭窗口 | 不写输出文件 | `cancelled` |
+| 点击宿主窗口顶栏「完成并返回」（或编辑器快捷栏同名按钮） | 写出编辑后的图片，成功后自动关闭编辑窗口 | `ok` |
+| 点击宿主窗口顶栏「取消并返回」或关闭窗口 | 不写输出文件，并自动关闭窗口 | `cancelled` |
 | 找不到源图、写入失败、超时 | 可能不存在 | `error`（`message` 说明原因） |
 
 meta 示例：
@@ -98,29 +98,26 @@ end;
 
 ### 3.2 接入 ImageEditorPool 多编辑器选项池
 
-`ImageEditorPool/src/ImageEditorPool.pas` 已登记 3 个就绪选项，默认优先选择 `z-picedit`；**Z-PicEditor 是新增选项，不替换已有 PaintFE-LF / LazPaint**：
-
-- `z-picedit`：Z-PicEditor（日常图片编辑·Web 引擎，`iekWeb`，默认）
-- `paintfe-lf`：PaintFE-LF（轻量原生 GUI，`iekNative`）
-- `lazpaint`：LazPaint（原生矢量/位图，`iekNative`）
+`ImageEditorPool/src/ImageEditorPool.pas` 已登记 `z-picedit` 候选项（`iekWeb`），默认优先选择：
 
 ```pascal
 FPool := TImageEditorPool.Create;
-FPool.RegisterBuiltins;                         // 登记 z-picedit / paintfe-lf / lazpaint
-R := FPool.EditImage('z-picedit', SourceFile, OutputFile);  // 也可传 paintfe-lf 或 lazpaint
+FPool.RegisterBuiltins;                         // 含 z-picedit / paintfe-lf / lazpaint
+R := FPool.EditImage('z-picedit', SourceFile, OutputFile);
 ```
 
-- `ResolveExecutable` 会依次检查环境变量（`Z_PICEDIT_HOST` / `PAINTFE_LF_BIN` / `LAZPAINT_BIN`）、`PATH`、相对路径（相对 `demo/bin` 宿主程序；`z-picedit` 为 `../../../Z-PicEditor/host/z-picedit-host`）。
-- 宿主 Demo 初始日志应同时出现 `z-picedit（已就绪）`、`paintfe-lf（已就绪）`、`lazpaint（已就绪）`，并通过下拉框切换；三者在同一 `--return-output / --return-meta` 协议下分别验证 `status=ok` 并刷新宿主预览。
+`ResolveExecutable` 会依次检查环境变量 `Z_PICEDIT_HOST`、`PATH`、相对路径 `../../../Z-PicEditor/host/z-picedit-host`（相对 `demo/bin` 宿主程序）。
 
 ## 4. Linux 验证与截图
 
 真实链路：Lazarus LCL 宿主（`.lfm/.pas` 成对）→ 点击「编辑图片」→ Z-PicEditor 宿主窗口调整大小 480 → 水平翻转 → 完成并返回 → 宿主刷新预览。
 
-- `docs/screenshots/04_z_picedit_host_editor.png`：宿主包装页内嵌 Z-PicEditor 编辑初始界面
-- `docs/screenshots/05_z_picedit_host_returned.png`：完成并返回后的宿主成功提示（480×320）
-- `docs/screenshots/06_pascal_host_demo_initial.png`：Lazarus 宿主 Demo 初始界面（默认选择 z-picedit）
-- `docs/screenshots/07_pascal_host_demo_after_return.png`：宿主收到 `status=ok` 并刷新为 480×320 预览
+- `docs/screenshots/04_z_picedit_host_editor.png`：宿主包装页内嵌 Z-PicEditor 编辑初始界面。
+- `docs/screenshots/05_z_picedit_host_returned.png`：完成并返回后的宿主成功提示（480×320）。
+- `docs/screenshots/06_pascal_host_demo_initial.png`：Lazarus 宿主 Demo 初始界面（默认选择 z-picedit）。
+- `docs/screenshots/07_pascal_host_demo_after_return.png`：宿主收到 `status=ok` 并刷新为 480×320 预览。
+- `docs/screenshots/08_pascal_host_demo_cancelled.png`：宿主收到 `status=cancelled` 并保留原图。
+- `docs/screenshots/09_z_picedit_host_window.png`：独立 Chromium app 编辑窗口（顶栏「完成并返回 / 取消并返回」）。
 
 截图均为单窗口或单页面视口，不含任务栏、通知、鼠标、账号或机器信息。
 
@@ -132,9 +129,10 @@ python3 tests/test_host_bridge.py
 
 # 2) Pascal/Lazarus 宿主端到端（需已构建 ImageEditorPool/demo/bin/HostEditorDemo）
 DISPLAY=:99.0 python3 tests/test_pascal_host_e2e.py
+DISPLAY=:99.0 python3 tests/test_pascal_host_cancel_e2e.py
 
-# 3) 多编辑器选项池：宿主下拉切换 PaintFE-LF / LazPaint 并完成返回
-DISPLAY=:99.0 python3 tests/test_pool_editors_e2e.py
+# 3) 多编辑器池交互式 GUI 端到端（PaintFE-LF / LazPaint 真实绘制 + 完成/取消按钮）
+python3 ../ImageEditorPool/tests/test_pool_editors_e2e.py
 ```
 
-测试覆盖：尺寸调整、水平翻转、完成回传 `status=ok`、取消回传 `status=cancelled` 且不产生输出文件、Pascal 宿主读取 meta 并刷新预览；以及多编辑器池中 `paintfe-lf`（960×640，37,067 字节）与 `lazpaint`（960×640，27,796 字节）的真实宿主下拉切换返回。
+测试覆盖：尺寸调整、水平翻转、完成回传 `status=ok`、取消回传 `status=cancelled` 且不产生输出文件、Pascal 宿主读取 meta 并刷新预览。

@@ -7,6 +7,7 @@ Z-PicEditor 是基于 [miniPaint 5.0.1](https://github.com/viliusle/miniPaint)�
 - 顶部 **Z-PicEditor 快捷栏**：打开图片、调整大小、左转/右转、水平/垂直翻转、色阶、自然饱和度。
 - **完成并导出**：一键导出 PNG / JPG / WEBP；嵌入宿主（`?zhost=1`）时按钮变为“完成并返回”，通过 `postMessage` 回传 Blob。
 - 保留 miniPaint 的完整编辑能力：图层、选区、画笔、裁剪、滤镜、历史记录等。
+- **解析式交互宿主流程**：宿主点击按钮后弹出独立编辑器窗口（Chromium app 模式、无地址栏），用户直接在专业界面内编辑；窗口顶栏固定提供「完成并返回」「取消并返回」，完成后写回图片并自动关闭窗口，取消则不产出文件。
 - **Pascal/Lazarus 宿主桥接**：`host/z-picedit-host` + `pascal/ZPicEditorHost.pas`，按统一 `--return-output/--return-meta` 协议完成并返回，不依赖 WebKit。
 - 配套 **MCP stdio 服务**（Pillow 后端）：无界面裁剪、缩放、旋转、翻转、亮度/对比度/饱和度/锐度调整与批量编辑。
 - **本地运行**：Python 标准库静态服务器，图片不上传云端。
@@ -33,35 +34,23 @@ python3 mcp/z_picedit_mcp.py
 
 ## 截图
 
-**初始界面**
+- 初始界面：![初始界面](docs/screenshots/01_z_picedit_initial.png)
+- 调整大小对话框：![调整大小](docs/screenshots/02_z_picedit_resize_dialog.png)
+- 编辑后（缩放 480 + 水平翻转）：![编辑后](docs/screenshots/03_z_picedit_after_edit.png)
 
-![初始界面](docs/screenshots/01_z_picedit_initial.png)
+宿主桥接与 Pascal 集成：
 
-**调整大小对话框**
+- 宿主包装页内嵌编辑：![宿主编辑](docs/screenshots/04_z_picedit_host_editor.png)
+- 完成并返回提示：![返回提示](docs/screenshots/05_z_picedit_host_returned.png)
+- Lazarus 宿主初始界面：![Pascal宿主](docs/screenshots/06_pascal_host_demo_initial.png)
+- 宿主刷新编辑结果：![宿主刷新](docs/screenshots/07_pascal_host_demo_after_return.png)
 
-![调整大小](docs/screenshots/02_z_picedit_resize_dialog.png)
+独立编辑窗口与取消返回：
 
-**编辑后（缩放 480 + 水平翻转）**
+- 独立 Chromium 编辑窗口（顶栏完成/取消）：![独立编辑窗口](docs/screenshots/09_z_picedit_host_window.png)
+- 宿主收到取消（保留原图）：![取消返回](docs/screenshots/08_pascal_host_demo_cancelled.png)
 
-![编辑后](docs/screenshots/03_z_picedit_after_edit.png)
-
-**宿主包装页内嵌编辑（Host Bridge）**
-
-![宿主编辑](docs/screenshots/04_z_picedit_host_editor.png)
-
-**完成并返回后的宿主成功提示**
-
-![返回提示](docs/screenshots/05_z_picedit_host_returned.png)
-
-**Lazarus 宿主 Demo 初始界面（默认选择 z-picedit）**
-
-![Pascal宿主初始](docs/screenshots/06_pascal_host_demo_initial.png)
-
-**Lazarus 宿主收到 status=ok 并刷新为 480×320 预览**
-
-![Pascal宿主刷新](docs/screenshots/07_pascal_host_demo_after_return.png)
-
-截图仅截取 Z-PicEditor 单窗口客户区、单页面视口或 Lazarus 宿主单窗口，无系统任务栏、无鼠标指针、无豆包或账号信息。
+截图仅截取 Z-PicEditor 单窗口/单页面视口或 Lazarus 宿主单窗口，无系统任务栏、无鼠标指针、无豆包或账号信息。
 
 ## 宿主集成（Linux / Pascal / WebView / iframe）
 
@@ -71,7 +60,7 @@ python3 mcp/z_picedit_mcp.py
 host/z-picedit-host <source.png> --return-output /tmp/out.png --return-meta /tmp/out.png.meta.json
 ```
 
-在编辑器顶部点击「完成并返回」后写出图片与 meta（`status=ok`）；点击「取消并返回」写入 `status=cancelled` 且不产生输出文件。
+宿主拉起的独立编辑窗口中：点击顶栏「完成并返回」（或编辑器内快捷栏同名按钮）后写出图片与 meta（`status=ok`）并自动关闭窗口；点击「取消并返回」写入 `status=cancelled` 且不产生输出文件。
 
 Pascal 宿主可直接使用 `pascal/ZPicEditorHost.pas`：
 
@@ -81,13 +70,7 @@ R := EditImageWithZPicEditor('input.png', '/tmp/out.png');
 if R.Success then LoadImageForPreview(R.OutputFile);
 ```
 
-也可直接接入 `ImageEditorPool` 多编辑器选项池：**Z-PicEditor 是新增的可选项，不替换已有编辑器**。当前下拉框提供 3 个就绪选项，默认 `z-picedit`：
-
-- `z-picedit`：Z-PicEditor（日常图片编辑·Web 引擎，默认）
-- `paintfe-lf`：PaintFE-LF（轻量原生 GUI）
-- `lazpaint`：LazPaint（原生矢量/位图）
-
-三者统一按 `--return-output / --return-meta` 协议回传图片与状态，可在宿主下拉框自由切换。详见 `docs/host-integration.md`。
+也可直接接入 `ImageEditorPool` 多编辑器选项池（已登记 `z-picedit`，默认优先）。详见 `docs/host-integration.md`。
 
 ### 方式 B：iframe / WebView 嵌入
 
@@ -160,8 +143,9 @@ npm run build
 python3 tests/test_mcp.py
 python3 tests/test_web_e2e.py        # 需要 Playwright + Chromium
 python3 tests/test_host_bridge.py    # Host Bridge 完成/取消协议
-DISPLAY=:99.0 python3 tests/test_pascal_host_e2e.py  # Pascal 宿主端到端
-python3 tests/agenthub_e2e.py        # 真实 Z-AgentHub 端到端（需 Z-AgentHub 目录）
+DISPLAY=:99.0 python3 tests/test_pascal_host_e2e.py         # Pascal 宿主完成返回端到端
+DISPLAY=:99.0 python3 tests/test_pascal_host_cancel_e2e.py  # Pascal 宿主取消返回端到端
+python3 ../ImageEditorPool/tests/test_pool_editors_e2e.py   # 三编辑器池交互式 GUI 端到端
 ```
 
 ## 目录结构

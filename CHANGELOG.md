@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.1 (2026-12-28)
+
+- Host wrapper (`z-picedit-host.html`): added a fixed top-bar primary「完成并返回」button wired to the embedded `ZPicEditor.finish()`; both finish and cancel now auto-close the editor window after returning to the host (with a success/cancel overlay fallback).
+- Host launcher (`scripts/z_picedit_host.py`): opens a dedicated Chromium app window (`--app`, 1440×900) without address bar and suppresses the Chromium API-key infobar (`--test-type`), falling back to the default browser when needed.
+- All three ImageEditorPool editors now share the same interactive return loop: PaintFE-LF and LazPaint gained「取消并返回」buttons beside「完成并返回」; PaintFE-LF also exports any live tool preview during host return and shows a host-mode window title.
+- Reworked `ImageEditorPool/tests/test_pool_editors_e2e.py` to draw real brush strokes, click the editor's own finish/cancel buttons, verify exported pixels changed, and verify cancel writes no output. Added `tests/test_pascal_host_cancel_e2e.py`.
+- Added real screenshots `08_pascal_host_demo_cancelled.png` and `09_z_picedit_host_window.png`.
+
 ## v0.2.0 (2026-12-28)
 
 - Added Host Bridge (`host/z-picedit-host`, `scripts/z_picedit_host.py`, `z-picedit-host.html`) implementing the standard `--return-output/--return-meta` protocol for Linux/Pascal hosts.
