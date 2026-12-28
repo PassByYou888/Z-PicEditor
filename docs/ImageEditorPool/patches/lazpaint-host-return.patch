@@ -1,0 +1,1817 @@
+diff --git a/lazpaint/dialog/filter/ufilterfunction.pas b/lazpaint/dialog/filter/ufilterfunction.pas
+index fa71b26..635fb68 100644
+--- a/lazpaint/dialog/filter/ufilterfunction.pas
++++ b/lazpaint/dialog/filter/ufilterfunction.pas
+@@ -911,7 +911,7 @@ const
+   begin
+     FStats[AIndex].min := min(FStats[AIndex].min, AValue);
+     FStats[AIndex].max := max(FStats[AIndex].max, AValue);
+-    FStats[AIndex].sum += AValue;
++    FStats[AIndex].sum := FStats[AIndex].sum + AValue;
+     inc(FStats[AIndex].count);
+   end;
+ 
+diff --git a/lazpaint/dialog/uabout.pas b/lazpaint/dialog/uabout.pas
+index 8cccd86..1e689ee 100644
+--- a/lazpaint/dialog/uabout.pas
++++ b/lazpaint/dialog/uabout.pas
+@@ -81,7 +81,7 @@ end;
+ procedure TFAbout.Timer1Timer(Sender: TObject);
+ begin
+   Timer1.Enabled := false;
+-  angle += 2*Pi/180;
++  angle := angle + 2*Pi/180;
+   RenderTitle;
+   Timer1.Enabled := true;
+ end;
+diff --git a/lazpaint/dialog/ublendop.pas b/lazpaint/dialog/ublendop.pas
+index b3be11b..b86ac1e 100644
+--- a/lazpaint/dialog/ublendop.pas
++++ b/lazpaint/dialog/ublendop.pas
+@@ -228,13 +228,13 @@ begin
+   ListBox_BlendSvg.Left := leftPos;
+   ListBox_BlendSvg.Width := columnWidth-2;
+   ListBox_BlendSvg.ItemHeight := rowHeight;
+-  leftPos += columnWidth;
++  leftPos := leftPos + columnWidth;
+   Label_KritaOver.Left := leftPos;
+   Label_KritaOver.Width := columnWidth-2;
+   ListBox_BlendKrita.Left := leftPos;
+   ListBox_BlendKrita.Width := columnWidth-2;
+   ListBox_BlendKrita.ItemHeight := rowHeight;
+-  leftPos += columnWidth;
++  leftPos := leftPos + columnWidth;
+   Label_OtherOver.Left := leftPos;
+   Label_OtherOver.Width := columnWidth-2;
+   ListBox_BlendOther.Left := leftPos;
+@@ -258,7 +258,7 @@ begin
+     if SelectedBlendOp in[boLinearAdd,boXor,boGlow,boReflect,boLinearNegation] then compatible.Add('Paint.NET');
+     if SelectedBlendOp in[boDivide,boLinearAdd,boLinearExclusion,boLinearSubtract,boLinearSubtractInverse] then compatible.Add('Krita');
+     if compatible.Count = 0 then str += ' ('+rsLazPaintOnly+')' else
+-      str += ' (' + compatible.CommaText+')';
++      str := str + ' (' + compatible.CommaText+')';
+     compatible.Free;
+   end;
+   Label_BlendOpValue.Left := Label_SelectedBlendOp.Left + Label_SelectedBlendOp.Width + ScaleX(8,OriginalDPI);
+diff --git a/lazpaint/dialog/ubrowseimages.pas b/lazpaint/dialog/ubrowseimages.pas
+index 014b961..a14d733 100644
+--- a/lazpaint/dialog/ubrowseimages.pas
++++ b/lazpaint/dialog/ubrowseimages.pas
+@@ -1145,7 +1145,7 @@ begin
+           FFilename:= CurrentFullname
+         else
+           if DefaultExtension <> '' then
+-            FFilename += DefaultExtension;
++            FFilename := FFilename + DefaultExtension;
+       end;
+       if not FileManager.IsValidFileName(ExtractFileName(FFilename)) and IsSaveDialog then
+       begin
+diff --git a/lazpaint/dialog/ulayerstackinterface.pas b/lazpaint/dialog/ulayerstackinterface.pas
+index 247b705..be945b2 100644
+--- a/lazpaint/dialog/ulayerstackinterface.pas
++++ b/lazpaint/dialog/ulayerstackinterface.pas
+@@ -453,10 +453,10 @@ begin
+   end;
+   reduced.StretchPutImage(reducedBounds, LazPaintInstance.Image.LayerBitmap[ALayerIndex], dmDrawWithTransparency);
+ 
+-  result.PreviewPts[0].y += 0.5;
+-  result.PreviewPts[1].y += 0.5;
+-  result.PreviewPts[2].y -= 0.5;
+-  result.PreviewPts[3].y -= 0.5;
++  result.PreviewPts[0].y := result.PreviewPts[0].y + 0.5;
++  result.PreviewPts[1].y := result.PreviewPts[1].y + 0.5;
++  result.PreviewPts[2].y := result.PreviewPts[2].y - 0.5;
++  result.PreviewPts[3].y := result.PreviewPts[3].y - 0.5;
+   NeedCheckers;
+   if LazPaintInstance.Image.IsIconCursor then
+     ABitmap.FillPolyAntialias(result.PreviewPts, FIconBackground)
+@@ -468,10 +468,10 @@ begin
+   ABitmap.FillPolyLinearMapping(result.PreviewPts, reduced, sourceCoords, False);
+   reduced.Free;
+ 
+-  result.PreviewPts[0].y -= 0.5;
+-  result.PreviewPts[1].y -= 0.5;
+-  result.PreviewPts[2].y += 0.5;
+-  result.PreviewPts[3].y += 0.5;
++  result.PreviewPts[0].y := result.PreviewPts[0].y - 0.5;
++  result.PreviewPts[1].y := result.PreviewPts[1].y - 0.5;
++  result.PreviewPts[2].y := result.PreviewPts[2].y + 0.5;
++  result.PreviewPts[3].y := result.PreviewPts[3].y + 0.5;
+   if not LazPaintInstance.Image.LayerVisible[ALayerIndex] then ABitmap.CustomPenStyle := BGRAPenStyle(FLayerRectHeight/8, FLayerRectHeight/8);
+   ABitmap.DrawPolygonAntialias( result.PreviewPts, lColor,1);
+   ABitmap.PenStyle := psSolid;
+@@ -832,12 +832,12 @@ procedure TLayerStackInterface.DoScrollVertically(AAmount: integer);
+ var prevY: integer;
+ begin
+   prevY := FScrollPos.Y;
+-  FScrollPos.Y += AAmount;
++  FScrollPos.Y := FScrollPos.Y + AAmount;
+   if FScrollPos.Y < 0 then FScrollPos.Y := 0;
+   if FScrollPos.Y > FMaxScrollPos.Y then FScrollPos.Y := FMaxScrollPos.Y;
+   if FScrollPos.Y <> prevY then
+   begin
+-    FMovingItemMouseOrigin.Y -= FScrollPos.Y-prevY;
++    FMovingItemMouseOrigin.Y := FMovingItemMouseOrigin.Y - FScrollPos.Y-prevY;
+     BGRALayerStack.DiscardBitmap;
+   end;
+ end;
+diff --git a/lazpaint/dialog/uobject3d.pas b/lazpaint/dialog/uobject3d.pas
+index 1af2a4a..68e3910 100644
+--- a/lazpaint/dialog/uobject3d.pas
++++ b/lazpaint/dialog/uobject3d.pas
+@@ -839,8 +839,8 @@ begin
+     xy := sqrt(sqr(x)+sqr(y));
+     if xy >= 1 then
+     begin
+-      x /= xy;
+-      y /= xy;
++      x := x / xy;
++      y := y / xy;
+       z := 0;
+     end else
+       z := sqrt(1-sqr(xy));
+diff --git a/lazpaint/dialog/uprint.pas b/lazpaint/dialog/uprint.pas
+index 47bfcaa..cc886ff 100644
+--- a/lazpaint/dialog/uprint.pas
++++ b/lazpaint/dialog/uprint.pas
+@@ -620,7 +620,7 @@ begin
+   Y := Round(Y*Factor);
+   if FMovingImage then
+   begin
+-    FWantedImagePos += PointF((x-FPrevMousePos.x)*invZoom.x,(y-FPrevMousePos.y)*invZoom.y);
++    FWantedImagePos := FWantedImagePos + PointF((x-FPrevMousePos.x)*invZoom.x,(y-FPrevMousePos.y)*invZoom.y);
+     FImagePos := FWantedImagePos;
+     BGRAVirtualScreen1.DiscardBitmap;
+   end else
+diff --git a/lazpaint/dialog/uquestion.pas b/lazpaint/dialog/uquestion.pas
+index d49ae9c..a9d907c 100644
+--- a/lazpaint/dialog/uquestion.pas
++++ b/lazpaint/dialog/uquestion.pas
+@@ -97,14 +97,14 @@ var
+       Button.Top := y;
+       if ButtonsFromRight then
+       begin
+-        x -= Button.Width;
++        x := x - Button.Width;
+         Button.Left := x;
+-        x -= DoScaleX(8, OriginalDPI);
++        x := x - DoScaleX(8, OriginalDPI);
+       end
+       else
+       begin
+         Button.Left := x;
+-        x += Button.Width + DoScaleX(8, OriginalDPI);
++        x := x + Button.Width + DoScaleX(8, OriginalDPI);
+       end;
+     end;
+   end;
+@@ -140,7 +140,7 @@ begin
+   end;
+ 
+   if length(FButtons)>0 then
+-    y += FButtons[0].Button.Height + DoScaleY(8, OriginalDPI);
++    y := y + FButtons[0].Button.Height + DoScaleY(8, OriginalDPI);
+   ClientHeight := y;
+ end;
+ 
+diff --git a/lazpaint/dialog/usaveoption.pas b/lazpaint/dialog/usaveoption.pas
+index 0969e79..861fa51 100644
+--- a/lazpaint/dialog/usaveoption.pas
++++ b/lazpaint/dialog/usaveoption.pas
+@@ -247,7 +247,7 @@ begin
+     else
+       t := height;
+     save;
+-    t /= 2;
++    t := t / 2;
+     translate((width-t/1.7)/2,(height-t)/2);
+     scale(t/1.7/32.4,t/47.2);
+     translate(1,-1.5);
+@@ -339,7 +339,7 @@ begin
+ 
+   checkerScale := DoScaleX(60, OriginalDPI)/60;
+   if not BGRAPreview.BitmapAutoScale then
+-    checkerScale *= BGRAPreview.GetCanvasScaleFactor;
++    checkerScale := checkerScale * BGRAPreview.GetCanvasScaleFactor;
+   ofs := round(4*checkerScale);
+   if visualWidth < ofs then ofs := visualWidth;
+   if visualHeight < ofs then ofs := visualHeight;
+@@ -773,14 +773,14 @@ begin
+     begin
+       size := int64((FFlattenedOriginal.Width*WantedBitsPerPixel+31) div 32)*4*FFlattenedOriginal.Height;
+       if QuantizerNeeded then size += int64(1 shl WantedBitsPerPixel)*4;
+-      size += sizeof(TBitMapFileHeader)+sizeof(TBitMapInfoHeader);
++      size := size + sizeof(TBitMapFileHeader)+sizeof(TBitMapInfoHeader);
+       UpdateFileSizeTo(size);
+     end;
+   ifIco,ifCur: if FPngStream = nil then
+     begin
+       size := int64((FFlattenedOriginal.Width*WantedBitsPerPixel+31) div 32)*4*FFlattenedOriginal.Height;
+       if QuantizerNeeded then size += int64(1 shl WantedBitsPerPixel)*4;
+-      size += sizeof(TIconFileDirEntry)+sizeof(TBitMapInfoHeader);
++      size := size + sizeof(TIconFileDirEntry)+sizeof(TBitMapInfoHeader);
+       UpdateFileSizeTo(size);
+     end
+     else
+@@ -1020,7 +1020,7 @@ var y: integer;
+     begin
+       ACtrl.Visible := true;
+       ACtrl.Top := y;
+-      y += ACtrl.Height + DoScaleY(3,96);
++      y := y + ACtrl.Height + DoScaleY(3,96);
+     end else
+     begin
+       ACtrl.Visible := false;
+diff --git a/lazpaint/image/uimage.pas b/lazpaint/image/uimage.pas
+index e023892..c378d44 100644
+--- a/lazpaint/image/uimage.pas
++++ b/lazpaint/image/uimage.pas
+@@ -1259,7 +1259,7 @@ begin
+   result := 0;
+   if Assigned(FUndoList) then
+     for i := 0 to FUndoList.Count-1 do
+-      result += FUndoList[i].UsedMemory;
++      result := result + FUndoList[i].UsedMemory;
+ end;
+ 
+ function TLazPaintImage.CreateAction(AApplyOfsBefore: boolean;
+@@ -1602,8 +1602,8 @@ begin
+          (boundsAfter.top > FSelectionLayerAfterMask.Height div 10) or (boundsAfter.bottom < FSelectionLayerAfterMask.Height*9 div 10) then
+       begin
+         BGRAReplace(FSelectionLayerAfterMask, FSelectionLayerAfterMask.GetPart(boundsAfter));
+-        FSelectionLayerAfterMaskOffset.x += boundsAfter.Left;
+-        FSelectionLayerAfterMaskOffset.y += boundsAfter.Top;
++        FSelectionLayerAfterMaskOffset.x := FSelectionLayerAfterMaskOffset.x + boundsAfter.Left;
++        FSelectionLayerAfterMaskOffset.y := FSelectionLayerAfterMaskOffset.y + boundsAfter.Top;
+       end;
+     end;
+     FSelectionLayerAfterMaskDefined := true;
+diff --git a/lazpaint/image/uimagediff.pas b/lazpaint/image/uimagediff.pas
+index 06d869d..5c11f39 100644
+--- a/lazpaint/image/uimagediff.pas
++++ b/lazpaint/image/uimagediff.pas
+@@ -2293,7 +2293,7 @@ function TInversibleStateDifference.ToString: ansistring;
+ begin
+   Result:= ClassName+'('+InversibleActionStr[FAction];
+   if FLayerIndex <> -1 then result += ', '+inttostr(FLayerIndex);
+-  result += ')';
++  result := result + ')';
+ end;
+ 
+ { TRemoveLayerStateDifference }
+@@ -3028,9 +3028,9 @@ begin
+     if (imageDiff.SizeAfter.cx = 0) or (imageDiff.SizeAfter.cy = 0) then
+       result += 'Remove'
+     else
+-      result += 'Change';
++      result := result + 'Change';
+ 
+-    result += 'ImageLayer ';
++    result := result + 'ImageLayer ';
+   end;
+   If ChangeSelectionMask then
+   begin
+@@ -3040,9 +3040,9 @@ begin
+     if (selectionMaskDiff.SizeAfter.cx = 0) or (selectionMaskDiff.SizeAfter.cy = 0) then
+       result += 'Remove'
+     else
+-      result += 'Change';
++      result := result + 'Change';
+ 
+-    result += 'SelectionMask ';
++    result := result + 'SelectionMask ';
+   end;
+   If ChangeSelectionLayer then
+   begin
+@@ -3052,9 +3052,9 @@ begin
+     if (selectionLayerDiff.SizeAfter.cx = 0) or (selectionLayerDiff.SizeAfter.cy = 0) then
+       result += 'Remove'
+     else
+-      result += 'Change';
++      result := result + 'Change';
+ 
+-    result += 'SelectionLayer ';
++    result := result + 'SelectionLayer ';
+   end;
+   result := trim(Result)+')';
+ end;
+diff --git a/lazpaint/image/ustatetype.pas b/lazpaint/image/ustatetype.pas
+index f2b60b2..7cca06a 100644
+--- a/lazpaint/image/ustatetype.pas
++++ b/lazpaint/image/ustatetype.pas
+@@ -406,9 +406,9 @@ begin
+   for i := 0 to Count-1 do
+   begin
+     if i <> 0 then result += ', ';
+-    result += FDiffs[i].ToString;
++    result := result + FDiffs[i].ToString;
+   end;
+-  result += ']';
++  result := result + ']';
+ end;
+ 
+ { TStateDifference }
+diff --git a/lazpaint/lazpaintinstance.pas b/lazpaint/lazpaintinstance.pas
+index 7aa44cf..0f47e7b 100644
+--- a/lazpaint/lazpaintinstance.pas
++++ b/lazpaint/lazpaintinstance.pas
+@@ -890,7 +890,7 @@ begin
+                 if i > 0 then AResult += ', ';
+                 AResult += '"'+BGRAToStr(params.GetPixelAt(vRes, i), nil,0,true)+'"'
+               end;
+-              AResult += ']';
++              AResult := AResult + ']';
+             end;
+           svtSubset: AResult := '{'+params.GetSubset(vRes).VariablesAsString+'}';
+           end;
+@@ -1582,6 +1582,8 @@ function TLazPaintInstance.ProcessCommandLine: boolean;
+ var commands: TStringList;
+     error, saved, quitQuery: boolean;
+     i: Integer;
++    p, lp, returnOutput, returnMeta, returnFormat: string;
++    returnQuality: integer;
+ begin
+   if paramCount = 0 then
+   begin
+@@ -1589,18 +1591,66 @@ begin
+     exit;
+   end;
+ 
+-  FormsNeeded;
++  returnOutput := '';
++  returnMeta := '';
++  returnFormat := '';
++  returnQuality := 90;
++
+   FInCommandLine := true;
+   commands := TStringList.Create;
+   try
+-    for i := 1 to paramCount do
+-      commands.Add(ParamStrUtf8(i));
++    i := 1;
++    while i <= paramCount do
++    begin
++      p := ParamStrUtf8(i);
++      lp := LowerCase(p);
++      if (lp = '--return-output') or (lp = '-return-output') then
++      begin
++        inc(i);
++        if i <= paramCount then returnOutput := ParamStrUtf8(i);
++      end else
++      if (lp = '--return-meta') or (lp = '-return-meta') then
++      begin
++        inc(i);
++        if i <= paramCount then returnMeta := ParamStrUtf8(i);
++      end else
++      if (lp = '--return-format') or (lp = '-return-format') then
++      begin
++        inc(i);
++        if i <= paramCount then returnFormat := ParamStrUtf8(i);
++      end else
++      if (lp = '--return-quality') or (lp = '-return-quality') then
++      begin
++        inc(i);
++        if i <= paramCount then returnQuality := StrToIntDef(ParamStrUtf8(i), 90);
++      end else
++      if Copy(lp, 1, 16) = '--return-output=' then
++        returnOutput := Copy(p, 17, MaxInt)
++      else
++      if Copy(lp, 1, 14) = '--return-meta=' then
++        returnMeta := Copy(p, 15, MaxInt)
++      else
++      if Copy(lp, 1, 16) = '--return-format=' then
++        returnFormat := Copy(p, 17, MaxInt)
++      else
++      if Copy(lp, 1, 17) = '--return-quality=' then
++        returnQuality := StrToIntDef(Copy(p, 18, MaxInt), 90)
++      else
++        commands.Add(p);
++      inc(i);
++    end;
++    if returnOutput <> '' then
++      SetHostReturn(returnOutput, returnMeta, returnFormat, returnQuality);
++    FormsNeeded;
+     ucommandline.ProcessCommands(self, commands, error, saved, quitQuery);
+   finally
+     commands.free;
+     FInCommandLine := false;
+   end;
+-  result := error or saved or quitQuery;
++  if HostReturnActive then
++    result := error or quitQuery
++  else
++    result := error or saved or quitQuery;
+ end;
+ 
+ function TLazPaintInstance.ProcessCommands(commands: TStringList): boolean;
+diff --git a/lazpaint/lazpaintmainform.pas b/lazpaint/lazpaintmainform.pas
+index 25f862d..10b07cf 100644
+--- a/lazpaint/lazpaintmainform.pas
++++ b/lazpaint/lazpaintmainform.pas
+@@ -540,6 +540,8 @@ type
+     procedure EditUndoUpdate(Sender: TObject);
+     procedure EmbeddedCancelExecute(Sender: TObject);
+     procedure EmbeddedValidateExecute(Sender: TObject);
++    procedure HostReturnButtonClick(Sender: TObject);
++    procedure HostReturnCancelButtonClick(Sender: TObject);
+     procedure FileImport3DExecute(Sender: TObject);
+     procedure FileReloadUpdate(Sender: TObject);
+     procedure FileSaveSelectionAsUpdate(Sender: TObject);
+@@ -1061,6 +1063,8 @@ end;
+ procedure TFMain.Init;
+ var
+   str: string;
++  hostBtn: TButton;
++  hostCancelBtn: TButton;
+ begin
+   FInitialized := false;
+   Config := LazPaintInstance.Config;
+@@ -1135,8 +1139,31 @@ begin
+   FilterGrayscale.Visible := not LazPaintInstance.BlackAndWhite;
+   FilterClearType.Visible := not LazPaintInstance.BlackAndWhite;
+   FilterClearTypeInverse.Visible := not LazPaintInstance.BlackAndWhite;
+-  Panel_Embedded.Visible := LazPaintInstance.Embedded;
+-  Panel_File.Visible := Config.DefaultFileToolbarVisible and not LazPaintInstance.Embedded;
++  Panel_Embedded.Visible := LazPaintInstance.Embedded or LazPaintInstance.HostReturnActive;
++  if LazPaintInstance.HostReturnActive then
++  begin
++    ToolBar14.Visible := false;
++    Panel_Embedded.Width := DoScaleX(236, OriginalDPI);
++    Panel_Embedded.Height := DoScaleY(34, OriginalDPI);
++    hostCancelBtn := TButton.Create(Self);
++    hostCancelBtn.Name := 'Button_HostCancel';
++    hostCancelBtn.Parent := Panel_Embedded;
++    hostCancelBtn.Align := alLeft;
++    hostCancelBtn.Width := DoScaleX(98, OriginalDPI);
++    hostCancelBtn.Caption := '取消并返回';
++    hostCancelBtn.Font.Style := [];
++    hostCancelBtn.Font.Height := -14;
++    hostCancelBtn.OnClick := @HostReturnCancelButtonClick;
++    hostBtn := TButton.Create(Self);
++    hostBtn.Name := 'Button_HostReturn';
++    hostBtn.Parent := Panel_Embedded;
++    hostBtn.Align := alClient;
++    hostBtn.Caption := '完成并返回';
++    hostBtn.Font.Style := [fsBold];
++    hostBtn.Font.Height := -14;
++    hostBtn.OnClick := @HostReturnButtonClick;
++  end;
++  Panel_File.Visible := Config.DefaultFileToolbarVisible and not LazPaintInstance.Embedded and not LazPaintInstance.HostReturnActive;
+   MenuFileToolbar.Visible:= not LazPaintInstance.Embedded;
+   Panel_Zoom.Visible := Config.DefaultZoomToolbarVisible;
+   Panel_Undo.Visible := Config.DefaultUndoRedoToolbarVisible;
+@@ -1886,6 +1913,12 @@ end;
+ procedure TFMain.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+ var tempKey: TUTF8Char;
+ begin
++  if LazPaintInstance.HostReturnActive and (Key = VK_RETURN) and (ssCtrl in Shift) then
++  begin
++    Key := 0;
++    HostReturnButtonClick(Sender);
++    exit;
++  end;
+   try
+     {$IFDEF WINDOWS}
+     if (Key = VK_E) and altGrPressed then
+@@ -1977,10 +2010,29 @@ end;
+ 
+ procedure TFMain.EmbeddedValidateExecute(Sender: TObject);
+ begin
++  if LazPaintInstance.HostReturnActive then
++  begin
++    HostReturnButtonClick(Sender);
++    exit;
++  end;
+   LazPaintInstance.EmbeddedResult := mrOK;
+   Close;
+ end;
+ 
++procedure TFMain.HostReturnButtonClick(Sender: TObject);
++begin
++  if LazPaintInstance.PerformHostReturn then
++    Close
++  else
++    LazPaintInstance.ShowError('Host return', 'Unable to export the image for the host application.');
++end;
++
++procedure TFMain.HostReturnCancelButtonClick(Sender: TObject);
++begin
++  LazPaintInstance.HostReturnCancelIfNeeded;
++  Close;
++end;
++
+ procedure TFMain.FileImport3DExecute(Sender: TObject);
+ var topmostInfo: TTopMostInfo;
+   dir3d: String;
+@@ -2593,6 +2645,12 @@ end;
+ procedure TFMain.FormCloseQuery(Sender: TObject; var CanClose: boolean);
+ var topmostInfo: TTopMostInfo;
+ begin
++  if LazPaintInstance.HostReturnActive then
++  begin
++    LazPaintInstance.HostReturnCancelIfNeeded;
++    CanClose := true;
++    exit;
++  end;
+   if ToolManager.ToolSleeping then
+   begin
+     CanClose := false;
+diff --git a/lazpaint/lazpainttype.pas b/lazpaint/lazpainttype.pas
+index 6b14d62..a7e2f65 100644
+--- a/lazpaint/lazpainttype.pas
++++ b/lazpaint/lazpainttype.pas
+@@ -156,6 +156,9 @@ type
+   TLazPaintCustomInstance = class(TInterfacedObject,IConfigProvider)
+   private
+     FBlackAndWhite: boolean;
++    FHostReturnOutput, FHostReturnMeta, FHostReturnFormat: string;
++    FHostReturnQuality: integer;
++    FHostReturnCompleted: boolean;
+     function GetDarkTheme: boolean;
+     procedure SetDarkTheme(AValue: boolean);
+   protected
+@@ -225,6 +228,15 @@ type
+     EmbeddedResult: TModalResult;
+     EmbeddedImageBackup: TBGRABitmap;
+ 
++    procedure SetHostReturn(const AOutput, AMeta, AFormat: string; AQuality: integer);
++    function HostReturnActive: boolean;
++    function HostReturnOutput: string;
++    function HostReturnMeta: string;
++    function HostReturnFormat: string;
++    function PerformHostReturn: boolean;
++    procedure HostReturnCancelIfNeeded;
++    procedure WriteHostReturnMeta(const AStatus, AMessage: string; const ASuccess: boolean);
++
+     constructor Create; virtual; abstract;
+     constructor Create(AEmbedded: boolean); virtual; abstract;
+     procedure RegisterThemeListener(AHandler: TNotifyEvent; ARegister: boolean); virtual; abstract;
+@@ -775,5 +787,162 @@ begin
+   ShowMessage(ACaption,AMessage,mtError);
+ end;
+ 
++
++function JsonEscapeLazPaintHost(const AValue: string): string;
++var i: Integer; c: Char;
++begin
++  result := '';
++  for i := 1 to length(AValue) do
++  begin
++    c := AValue[i];
++    case c of
++      '\': result := result + '\\';
++      '"': result := result + '\"';
++      #10: result := result + '\n';
++      #13: result := result + '\r';
++      #9: result := result + '\t';
++    else
++      result := result + c;
++    end;
++  end;
++end;
++
++procedure TLazPaintCustomInstance.SetHostReturn(const AOutput, AMeta, AFormat: string; AQuality: integer);
++begin
++  FHostReturnOutput := AOutput;
++  FHostReturnMeta := AMeta;
++  if FHostReturnMeta = '' then
++    FHostReturnMeta := AOutput + '.meta.json';
++  FHostReturnFormat := LowerCase(AFormat);
++  FHostReturnQuality := AQuality;
++  FHostReturnCompleted := false;
++end;
++
++function TLazPaintCustomInstance.HostReturnActive: boolean;
++begin
++  result := FHostReturnOutput <> '';
++end;
++
++function TLazPaintCustomInstance.HostReturnOutput: string;
++begin
++  result := FHostReturnOutput;
++end;
++
++function TLazPaintCustomInstance.HostReturnMeta: string;
++begin
++  result := FHostReturnMeta;
++end;
++
++function TLazPaintCustomInstance.HostReturnFormat: string;
++begin
++  result := FHostReturnFormat;
++end;
++
++procedure TLazPaintCustomInstance.WriteHostReturnMeta(const AStatus, AMessage: string; const ASuccess: boolean);
++var
++  json, outVal, fmtVal, wVal, hVal, bVal: string;
++  fs: TFileStream;
++  data: RawByteString;
++  sourceName: string;
++begin
++  if FHostReturnMeta = '' then exit;
++  sourceName := '';
++  try
++    if Assigned(Image) then sourceName := Image.CurrentFilenameUTF8;
++  except
++    sourceName := '';
++  end;
++  if ASuccess then
++  begin
++    outVal := '"' + JsonEscapeLazPaintHost(FHostReturnOutput) + '"';
++    if FHostReturnFormat <> '' then fmtVal := FHostReturnFormat
++    else fmtVal := LowerCase(Copy(ExtractFileExt(FHostReturnOutput), 2, MaxInt));
++    if fmtVal = '' then fmtVal := 'png';
++    wVal := IntToStr(Image.Width);
++    hVal := IntToStr(Image.Height);
++    try
++      fs := TFileStream.Create(FHostReturnOutput, fmOpenRead or fmShareDenyNone);
++      try
++        bVal := IntToStr(fs.Size);
++      finally
++        fs.Free;
++      end;
++    except
++      bVal := '0';
++    end;
++    json := '{' + LineEnding +
++      '  "version": "1.0",' + LineEnding +
++      '  "status": "ok",' + LineEnding +
++      '  "output": ' + outVal + ',' + LineEnding +
++      '  "source": "' + JsonEscapeLazPaintHost(sourceName) + '",' + LineEnding +
++      '  "format": "' + JsonEscapeLazPaintHost(fmtVal) + '",' + LineEnding +
++      '  "width": ' + wVal + ',' + LineEnding +
++      '  "height": ' + hVal + ',' + LineEnding +
++      '  "bytes": ' + bVal + ',' + LineEnding +
++      '  "message": "' + JsonEscapeLazPaintHost(AMessage) + '",' + LineEnding +
++      '  "unix_ms": ' + IntToStr(Trunc((Now - EncodeDate(1970,1,1)) * 86400000)) + LineEnding +
++      '}' + LineEnding;
++  end else
++  begin
++    json := '{' + LineEnding +
++      '  "version": "1.0",' + LineEnding +
++      '  "status": "' + JsonEscapeLazPaintHost(AStatus) + '",' + LineEnding +
++      '  "output": null,' + LineEnding +
++      '  "source": "' + JsonEscapeLazPaintHost(sourceName) + '",' + LineEnding +
++      '  "format": null,' + LineEnding +
++      '  "width": null,' + LineEnding +
++      '  "height": null,' + LineEnding +
++      '  "bytes": null,' + LineEnding +
++      '  "message": "' + JsonEscapeLazPaintHost(AMessage) + '",' + LineEnding +
++      '  "unix_ms": ' + IntToStr(Trunc((Now - EncodeDate(1970,1,1)) * 86400000)) + LineEnding +
++      '}' + LineEnding;
++  end;
++  data := UTF8Encode(json);
++  fs := TFileStream.Create(FHostReturnMeta + '.tmp', fmCreate);
++  try
++    if length(data) > 0 then fs.WriteBuffer(data[1], length(data));
++  finally
++    fs.Free;
++  end;
++  if FileExists(FHostReturnMeta) then DeleteFile(FHostReturnMeta);
++  if not RenameFile(FHostReturnMeta + '.tmp', FHostReturnMeta) then
++    raise Exception.Create('cannot write meta file');
++end;
++
++function TLazPaintCustomInstance.PerformHostReturn: boolean;
++var ext: string;
++begin
++  result := false;
++  if not HostReturnActive then exit;
++  try
++    if not Assigned(Image) then raise Exception.Create('no image loaded');
++    ext := LowerCase(ExtractFileExt(FHostReturnOutput));
++    if (ext = '.pfe') or (ext = '.psd') or (ext = '.lzp') or (ext = '.ora') or (ext = '.svg') then
++      raise Exception.Create('layered/vector output is not supported in host mode: ' + ext);
++    Image.SaveToFileUTF8(FHostReturnOutput, True);
++    if not FileExists(FHostReturnOutput) then
++      raise Exception.Create('output file was not created');
++    WriteHostReturnMeta('ok', '', True);
++    FHostReturnCompleted := true;
++    result := true;
++  except
++    on E: Exception do
++    begin
++      WriteHostReturnMeta('error', E.Message, False);
++      FHostReturnCompleted := true;
++      result := false;
++    end;
++  end;
++end;
++
++procedure TLazPaintCustomInstance.HostReturnCancelIfNeeded;
++begin
++  if HostReturnActive and not FHostReturnCompleted then
++  begin
++    WriteHostReturnMeta('cancelled', 'window closed before return', False);
++    FHostReturnCompleted := true;
++  end;
++end;
++
+ end.
+ 
+diff --git a/lazpaint/maintoolbar.inc b/lazpaint/maintoolbar.inc
+index 968d998..56fe6a8 100644
+--- a/lazpaint/maintoolbar.inc
++++ b/lazpaint/maintoolbar.inc
+@@ -1759,7 +1759,7 @@ begin
+   x := round(bmp.Width/2);
+   y := round(bmp.Height/2);
+   if Assigned(Zoom) then visualSize := ToolManager.PenWidth * Zoom.Factor else visualSize := ToolManager.PenWidth;
+-  visualSize *= scaling;
++  visualSize := visualSize * scaling;
+   if (CurrentTool in[ptBrush,ptClone]) and (visualSize <= 2*bmp.width) and (visualSize <= 2*bmp.Height) then
+   begin
+     bi := ToolManager.BrushInfo;
+diff --git a/lazpaint/quote.inc b/lazpaint/quote.inc
+index b4830b6..c612240 100644
+--- a/lazpaint/quote.inc
++++ b/lazpaint/quote.inc
+@@ -120,7 +120,7 @@ var curPos,quoteStart,idStart: integer; idStr, charCodeStr: string;
+     if (errPos = 0) and (charValue >= 0) and (charValue < 128) then
+       unquotedS:=unquotedS+chr(charValue)
+     else
+-      result += [ieInvalidNumber];
++      result := result + [ieInvalidNumber];
+   end;
+ 
+ begin
+@@ -142,12 +142,12 @@ begin
+       //loose interpretation
+       if (charFuncStep = fsWaitOpenBracket) and (s[CurPos] <> '(') then
+       begin
+-        result += [ieOpeningBracketNotFound];
++        result := result + [ieOpeningBracketNotFound];
+         charFuncStep:= fsCharCodeParam;
+       end else
+       if (charFuncStep = fsWaitCloseBraket) and (s[CurPos] <> ')') then
+       begin
+-        result += [ieClosingBracketNotFound];
++        result := result + [ieClosingBracketNotFound];
+         AppendChar;
+         charFuncStep:= fsNone;
+       end;
+@@ -169,7 +169,7 @@ begin
+         end else
+         if not (s[CurPos] in['0'..'9']) then
+         begin
+-          result += [ieUnexpectedChar];
++          result := result + [ieUnexpectedChar];
+           AppendChar;
+           charFuncStep:= fsNone;
+         end else
+@@ -201,7 +201,7 @@ begin
+           inc(curPos);
+         end else
+         begin
+-          result += [ieEndingQuoteNotFound];
++          result := result + [ieEndingQuoteNotFound];
+           break;
+         end;
+       end;
+@@ -217,7 +217,7 @@ begin
+         charFuncStep:= fsWaitOpenBracket;
+         charCodeStr := '';
+       end else
+-        result += [ieConstantExpressionExpected];
++        result := result + [ieConstantExpressionExpected];
+     end else
+       result := [ieUnexpectedChar];
+     inc(curPos);
+@@ -266,5 +266,5 @@ begin
+   end;
+   if i <> j then
+     result := result + copy(S, 1 + j, i - j);
+-  result += StringDelimiter;
++  result := result + StringDelimiter;
+ end;
+diff --git a/lazpaint/tools/utool.pas b/lazpaint/tools/utool.pas
+index 24d1eae..9f91bff 100644
+--- a/lazpaint/tools/utool.pas
++++ b/lazpaint/tools/utool.pas
+@@ -1065,7 +1065,7 @@ end;
+ function TGenericTool.SelectionMaxPointDistance: single;
+ begin
+   result := DoScaleX(10,OriginalDPI);
+-  result /= Manager.Image.ZoomFactor;
++  result := result / Manager.Image.ZoomFactor;
+ end;
+ 
+ function TGenericTool.ToolUpdate: TRect;
+@@ -1099,8 +1099,8 @@ begin
+   begin
+     if FixLayerOffset then
+     begin
+-      ptF.x -= LayerOffset.x;
+-      ptF.y -= LayerOffset.y;
++      ptF.x := ptF.x - LayerOffset.x;
++      ptF.y := ptF.y - LayerOffset.y;
+     end;
+   end else if FixSelectionTransform and ((toolDest = Manager.Image.SelectionMaskReadonly)
+     or (toolDest = Manager.Image.SelectionLayerReadonly)) and
+@@ -1127,8 +1127,8 @@ begin
+   begin
+     if FixLayerOffset then
+     begin
+-      ptF.x -= LayerOffset.x;
+-      ptF.y -= LayerOffset.y;
++      ptF.x := ptF.x - LayerOffset.x;
++      ptF.y := ptF.y - LayerOffset.y;
+     end;
+   end else if FixSelectionTransform and ((toolDest = Manager.Image.SelectionMaskReadonly)
+     or (toolDest = Manager.Image.SelectionLayerReadonly)) and
+@@ -3333,8 +3333,8 @@ function TToolManager.InternalBitmapToVirtualScreen(PtF: TPointF): TPointF;
+ begin
+   if Assigned(FCurrentTool) then
+   begin
+-    ptF.x += FCurrentTool.LayerOffset.X;
+-    ptF.y += FCurrentTool.LayerOffset.Y;
++    ptF.x := ptF.x + FCurrentTool.LayerOffset.X;
++    ptF.y := ptF.y + FCurrentTool.LayerOffset.Y;
+   end;
+   result := BitmapToVirtualScreen(ptF);
+ end;
+diff --git a/lazpaint/tools/utoolbasic.pas b/lazpaint/tools/utoolbasic.pas
+index a945f55..380adeb 100644
+--- a/lazpaint/tools/utoolbasic.pas
++++ b/lazpaint/tools/utoolbasic.pas
+@@ -568,7 +568,7 @@ begin
+   Result:= rsCanvasSize + ' = ' + inttostr(w) + ' x ' + inttostr(h);
+   if h > 0 then
+   begin
+-    result += '|Δx/Δy = ' + FloatToStrF(w/h, ffFixed, 6, 2);
++    result := result + '|Δx/Δy = ' + FloatToStrF(w/h, ffFixed, 6, 2);
+     smallestNum := 0;
+     smallestDenom := 0;
+     for i := 2 to 9 do
+@@ -591,7 +591,7 @@ begin
+             end;
+           end;
+     if (smallestNum <> 0) then
+-      result += ' = ' + inttostr(smallestNum)+'/'+inttostr(smallestDenom);
++      result := result + ' = ' + inttostr(smallestNum)+'/'+inttostr(smallestDenom);
+   end;
+ end;
+ 
+diff --git a/lazpaint/tools/utoolbrush.pas b/lazpaint/tools/utoolbrush.pas
+index fd66352..73b7159 100644
+--- a/lazpaint/tools/utoolbrush.pas
++++ b/lazpaint/tools/utoolbrush.pas
+@@ -133,14 +133,14 @@ begin
+     end;
+     if not sourcePositionRelative then
+     begin
+-      sourcePosition.x -= round(x) + sourceOfs.x;
+-      sourcePosition.y -= round(y) + sourceOfs.y;
++      sourcePosition.x := sourcePosition.x - round(x) + sourceOfs.x;
++      sourcePosition.y := sourcePosition.y - round(y) + sourceOfs.y;
+       sourcePositionRelative := true;
+     end;
+     with BrushInfo.BrushImage do
+     begin
+-      x -= (Width-1)/2;
+-      y -= (Height-1)/2;
++      x := x - (Width-1)/2;
++      y := y - (Height-1)/2;
+       result := rect(floor(x-0.5),floor(y-0.5),ceil(x+0.5)+Width,ceil(y+0.5)+Height);
+     end;
+     toolDest.ClipRect := result;
+@@ -237,8 +237,8 @@ begin
+     x := round(x);
+     y := round(y);
+   end;
+-  x -= (coloredBrushImage.Width-1)/2;
+-  y -= (coloredBrushImage.Height-1)/2;
++  x := x - (coloredBrushImage.Width-1)/2;
++  y := y - (coloredBrushImage.Height-1)/2;
+   result := rect(floor(x-0.5),floor(y-0.5),ceil(x+0.5)+coloredBrushImage.Width,ceil(y+0.5)+coloredBrushImage.Height);
+   toolDest.ClipRect := result;
+   if not SubPixelAccuracy then
+@@ -331,14 +331,14 @@ begin
+     minLen := round(power(BrushInfo.Size/10,0.8));
+     if minLen < 1 then minLen := 1;
+     if minLen > 5 then minLen := 5;
+-    minLen *=Manager.BrushSpacing;
++    minLen := minLen * Manager.BrushSpacing;
+     if len >= minLen then
+     begin
+       v := v*(1/len)*minLen;
+       count := trunc(len/minLen);
+       while count > 0 do
+       begin
+-        brushOrigin += v;
++        brushOrigin := brushOrigin + v;
+         result := RectUnion(result, DrawBrushAt(toolDest, brushOrigin.x,brushOrigin.y));
+         originDrawn:= true;
+         dec(count);
+diff --git a/lazpaint/tools/utooldeformationgrid.pas b/lazpaint/tools/utooldeformationgrid.pas
+index 64c96eb..521c67d 100644
+--- a/lazpaint/tools/utooldeformationgrid.pas
++++ b/lazpaint/tools/utooldeformationgrid.pas
+@@ -540,7 +540,7 @@ begin
+     begin
+       delta := SnapIfNecessary(quadMovingDelta + ptF) - ((quad[0]+quad[2])*0.5);
+       for n := 0 to high(quad) do
+-        quad[n] += delta;
++        quad[n] := quad[n] + delta;
+       if quadMovingBounds then boundsPts := ComputeBoundsPoints;
+     end
+     else
+@@ -811,10 +811,10 @@ begin
+       begin
+         for i := low(quad) to high(quad) do
+         begin
+-          quad[i] -= oldBounds[0];
+-          quad[i].x *= newSize.X/prevSize.X;
+-          quad[i].y *= newSize.Y/prevSize.Y;
+-          quad[i] += boundsPts[0];
++          quad[i] := quad[i] - oldBounds[0];
++          quad[i].x := quad[i].x * newSize.X/prevSize.X;
++          quad[i].y := quad[i].y * newSize.Y/prevSize.Y;
++          quad[i] := quad[i] + boundsPts[0];
+         end;
+       end;
+       quadMovingBounds := false;
+diff --git a/lazpaint/tools/utoollayer.pas b/lazpaint/tools/utoollayer.pas
+index 731edc9..b095797 100644
+--- a/lazpaint/tools/utoollayer.pas
++++ b/lazpaint/tools/utoollayer.pas
+@@ -513,7 +513,7 @@ function TToolTransformLayer.DoToolDown(toolDest: TBGRABitmap; pt: TPoint;
+   ptF: TPointF; rightBtn: boolean): TRect;
+ begin
+   with Manager.Image.LayerOffset[Manager.Image.CurrentLayerIndex] do
+-    ptF += PointF(X,Y);
++    ptF := ptF + PointF(X,Y);
+ 
+   if not FTransforming and not rightBtn then
+   begin
+@@ -557,7 +557,7 @@ begin
+     RightClickHintShown := true;
+   end;
+   with Manager.Image.LayerOffset[Manager.Image.CurrentLayerIndex] do
+-    ptF += PointF(X,Y);
++    ptF := ptF + PointF(X,Y);
+   if FTransforming then
+   begin
+     If MouseChangesTransform(FPreviousMousePos, ptF) then
+@@ -851,7 +851,7 @@ begin
+   prevDist := VectLen(APrevPos-TransformCenter);
+   if (prevDist <> 0) and (dist <> 0) then
+   begin
+-    FZoom *= dist/prevDist;
++    FZoom := FZoom * dist/prevDist;
+     FActualZoom:= GetActualZoom;
+     result := true;
+   end
+@@ -905,7 +905,7 @@ var
+ begin
+   angleDiff := ComputeAngle(ANewPos.X-TransformCenter.X,ANewPos.Y-TransformCenter.Y)-
+              ComputeAngle(APrevPos.X-TransformCenter.X,APrevPos.Y-TransformCenter.Y);
+-  FAngle += angleDiff;
++  FAngle := FAngle + angleDiff;
+   newActualAngle := GetActualAngle;
+   if newActualAngle <> FActualAngle then
+   begin
+diff --git a/lazpaint/tools/utoolselect.pas b/lazpaint/tools/utoolselect.pas
+index fe6fdad..7c4f8a4 100644
+--- a/lazpaint/tools/utoolselect.pas
++++ b/lazpaint/tools/utoolselect.pas
+@@ -415,7 +415,7 @@ begin
+                  ComputeAngle(FHandOrigin.X - finalCenter.X, FHandOrigin.Y - finalCenter.Y);
+     if FSnapMode then
+     begin
+-      FUnsnappedAngle += angleDiff;
++      FUnsnappedAngle := FUnsnappedAngle + angleDiff;
+       FCurrentAngle := round(FUnsnappedAngle/15)*15;
+     end else
+       FCurrentAngle := FCurrentAngle + angleDiff;
+diff --git a/lazpaint/tools/utoolvectorial.pas b/lazpaint/tools/utoolvectorial.pas
+index 29d619b..f15712c 100644
+--- a/lazpaint/tools/utoolvectorial.pas
++++ b/lazpaint/tools/utoolvectorial.pas
+@@ -252,7 +252,7 @@ begin
+   if [vsfPenStyle,vsfPenFill,vsfBackFill] <= f then result += [ctShape];
+   if vsfOutlineFill in f then
+   begin
+-    result += [ctOutlineFill];
++    result := result + [ctOutlineFill];
+     if not (vsfBackFill in f) then result -= [ctBackFill];
+   end;
+   if vsfOutlineWidth in f then result += [ctOutlineWidth];
+@@ -266,7 +266,7 @@ begin
+     if TTextShape(AShape).PenPhong then include(result, ctAltitude);
+   end;
+   if vsfAliased in f then
+-    result += [ctAliasing];
++    result := result + [ctAliasing];
+ end;
+ 
+ procedure AlignShape(AShape: TVectorShape; ACommand: TToolCommand; const AMatrix: TAffineMatrix; const ARect: TRect);
+@@ -344,30 +344,30 @@ begin
+           if nb > 0 then result += inttostr(nb)+', ';
+           nb := 0;
+         end else inc(nb);
+-      result += inttostr(nb);
++      result := result + inttostr(nb);
+       if not Center.IsEmpty then
+       begin
+         orig := AMatrix*Center;
+         overline := UnicodeCharToUTF8($0305);
+-        result += '|x'+overline+' = '+FloatToStrF(orig.x,ffFixed,6,1);
+-        result += '|y'+overline+' = '+FloatToStrF(orig.y,ffFixed,6,1);
++        result := result + '|x'+overline+' = '+FloatToStrF(orig.x,ffFixed,6,1);
++        result := result + '|y'+overline+' = '+FloatToStrF(orig.y,ffFixed,6,1);
+       end;
+       if (Usermode = vsuCreate) and (PointCount > 0) then
+       begin
+         xa := AMatrix*Points[PointCount-1];
+-        result += '|x = '+FloatToStrF(xa.x,ffFixed,6,1);
+-        result += '|y = '+FloatToStrF(xa.y,ffFixed,6,1);
++        result := result + '|x = '+FloatToStrF(xa.x,ffFixed,6,1);
++        result := result + '|y = '+FloatToStrF(xa.y,ffFixed,6,1);
+       end else
+       if HoverPoint <> -1 then
+       begin
+         xa := AMatrix*Points[HoverPoint];
+-        result += '|x = '+FloatToStrF(xa.x,ffFixed,6,1);
+-        result += '|y = '+FloatToStrF(xa.y,ffFixed,6,1);
++        result := result + '|x = '+FloatToStrF(xa.x,ffFixed,6,1);
++        result := result + '|y = '+FloatToStrF(xa.y,ffFixed,6,1);
+       end else
+       begin
+         rF := GetPointBounds(AMatrix);
+-        result += '|Δx = '+FloatToStrF(rF.Width,ffFixed,6,1);
+-        result += '|Δy = '+FloatToStrF(rF.Height,ffFixed,6,1);
++        result := result + '|Δx = '+FloatToStrF(rF.Width,ffFixed,6,1);
++        result := result + '|Δy = '+FloatToStrF(rF.Height,ffFixed,6,1);
+       end;
+     end else
+       result := '';
+diff --git a/lazpaint/uclipboard.pas b/lazpaint/uclipboard.pas
+index 33ca0cf..625fde6 100644
+--- a/lazpaint/uclipboard.pas
++++ b/lazpaint/uclipboard.pas
+@@ -123,7 +123,7 @@ begin
+          begin
+            polyPts := polyList[i];
+            for j := 0 to high(polyPts) do
+-             polyPts[j] -= offset;
++             polyPts[j] := polyPts[j] - offset;
+            mask.FillPolyAntialias(polyPts,BGRAWhite);
+          end;
+          result.ApplyMask(mask);
+@@ -272,7 +272,7 @@ begin
+       begin
+         if copy(data,p,3) = '-->' then
+         begin
+-          p += 3;
++          p := p + 3;
+           inComment:= false;
+           continue;
+         end;
+@@ -323,7 +323,7 @@ begin
+       begin
+         if copy(data,p,4) = '<!--' then
+         begin
+-          p += 4;
++          p := p + 4;
+           inComment := true;
+           continue;
+         end else
+@@ -396,12 +396,12 @@ begin
+       for j := low(moreMimeTypes) to high(moreMimeTypes) do
+         if clipboard.Formats[j] = RegisterClipboardFormat(moreMimeTypes[j]) then
+            mime := moreMimeTypes[j];
+-    str += mime;
++    str := str + mime;
+ 
+     stream := TMemoryStream.Create;
+     Clipboard.GetFormat(Clipboard.Formats[i],Stream);
+ 
+-    str += '('+inttostr(stream.Size)+' bytes)';
++    str := str + '('+inttostr(stream.Size)+' bytes)';
+     if (mime = 'DataObject') or (mime = 'text/html') or (mime = 'HTML Format') or (mime = 'text/plain') then
+     begin
+        if stream.Size > 1024 then
+@@ -410,23 +410,23 @@ begin
+       stream.Position:= 0;
+       stream.read(data[1],length(data));
+ 
+-      str += '=[';
++      str := str + '=[';
+       prevCok := false;
+       for j := 1 to length(data) do
+       begin
+         c := data[j];
+         if c in[#32..#126] then
+         begin
+-          str+= c;
++          str := str + c;
+           prevCok := true
+         end else
+         begin
+           if not (prevCOk and (c = #0)) then
+-            str += ' '+inttohex(ord(c),2)+' ';
++            str := str + ' '+inttohex(ord(c),2)+' ';
+           prevCok := false;
+         end;
+       end;
+-      str += ']'+lineending;
++      str := str + ']'+lineending;
+     end;
+     stream.Free;
+   end;
+diff --git a/lazpaint/ucolorfilters.pas b/lazpaint/ucolorfilters.pas
+index 1402717..8f373d6 100644
+--- a/lazpaint/ucolorfilters.pas
++++ b/lazpaint/ucolorfilters.pas
+@@ -405,8 +405,8 @@ type
+                  (abs(result.slope[i].addBeforeShift) < $20000000) do
+               begin
+                 inc(result.slope[i].bitShift);
+-                slopeValue *= 2;
+-                result.slope[i].addBeforeShift *= 2;
++                slopeValue := slopeValue * 2;
++                result.slope[i].addBeforeShift := result.slope[i].addBeforeShift * 2;
+               end;
+               result.slope[i].mulFactor:= trunc(slopeValue+0.5);
+             end;
+diff --git a/lazpaint/ufileextensions.pas b/lazpaint/ufileextensions.pas
+index 39a3af2..bbe52f6 100644
+--- a/lazpaint/ufileextensions.pas
++++ b/lazpaint/ufileextensions.pas
+@@ -120,14 +120,14 @@ begin
+     begin
+       if result <> '' then result += '|';
+       extDescription := ADisplayPrefix + StringReplace(PictureFileExtensions[i].extensionsWithoutDot,';',', ' +ADisplayPrefix,[rfReplaceAll]);
+-      result += PictureFileExtensions[i].name+' ('+extDescription+')|'+PictureFileExtensions[i].filterForAllCases;
++      result := result + PictureFileExtensions[i].name+' ('+extDescription+')|'+PictureFileExtensions[i].filterForAllCases;
+       //do not repeat extensions in all-file-types
+       if pos(', '+extDescription+', ', ', '+allExtWithoutDot+', ') = 0 then
+       begin
+         if allExtWithoutDot <> '' then allExtWithoutDot += ', ';
+-        allExtWithoutDot += extDescription;
++        allExtWithoutDot := allExtWithoutDot + extDescription;
+         if allExtFilter <> '' then allExtFilter += ';';
+-        allExtFilter += PictureFileExtensions[i].filterForAllCases;
++        allExtFilter := allExtFilter + PictureFileExtensions[i].filterForAllCases;
+       end;
+     end;
+   if allExtWithoutDot = '' then
+@@ -191,16 +191,16 @@ begin
+ 
+   otherCase := UTF8LowerCase(ASingleExtension);
+   if otherCase <> ASingleExtension then
+-    Result += Delimiter + Prefix + otherCase + Suffix;
++    Result := Result + Delimiter + Prefix + otherCase + Suffix;
+ 
+   otherCase := UTF8UpperCase(ASingleExtension);
+   if otherCase <> ASingleExtension then
+-    Result += Delimiter + Prefix + otherCase + Suffix;
++    Result := Result + Delimiter + Prefix + otherCase + Suffix;
+ 
+   otherCase := UTF8UpperCase(UTF8Copy(ASingleExtension, 1, 1)) +
+                UTF8LowerCase(UTF8Copy(ASingleExtension, 2, UTF8Length(ASingleExtension) - 1));
+   if otherCase <> ASingleExtension then
+-    Result += Delimiter + Prefix + otherCase + Suffix;
++    Result := Result + Delimiter + Prefix + otherCase + Suffix;
+ end;
+ 
+ {(en) Generates various cases of file extensions}
+@@ -218,7 +218,7 @@ begin
+     if item <> '' then
+     begin
+        if Result <> '' then result += ADelimiter;
+-       Result += item;
++       Result := Result + item;
+     end;
+   end;
+   ExtList.Free;
+diff --git a/lazpaint/ufilesystem.pas b/lazpaint/ufilesystem.pas
+index 645d161..63f5ab0 100644
+--- a/lazpaint/ufilesystem.pas
++++ b/lazpaint/ufilesystem.pas
+@@ -587,9 +587,9 @@ begin
+   for i := 0 to high(AFilenamesUTF8) do
+   begin
+     if i > 0 then appleScript += ', ';
+-    appleScript += 'POSIX file "' + AppleScriptEscape(AFilenamesUTF8[i]) + '"';
++    appleScript := appleScript + 'POSIX file "' + AppleScriptEscape(AFilenamesUTF8[i]) + '"';
+   end;
+-  appleScript += '}';
++  appleScript := appleScript + '}';
+   if not RunAppleScriptLine(appleScript) then exit(false);
+   result := true;
+   for i := 0 to high(AFilenamesUTF8) do
+diff --git a/lazpaint/ugraph.pas b/lazpaint/ugraph.pas
+index ed122a7..1c7ab16 100644
+--- a/lazpaint/ugraph.pas
++++ b/lazpaint/ugraph.pas
+@@ -194,7 +194,7 @@ end;
+ function GetShapeBounds(const pts: array of TPointF; width: single): TRect;
+ var ix,iy,i: integer;
+ begin
+-  width /= 2;
++  width := width / 2;
+   result.Left := high(Integer);
+   result.Top := high(Integer);
+   result.Right := low(Integer);
+@@ -251,7 +251,7 @@ begin
+     for yb := 1 to ceil(bmp.Height/sizey) do
+     begin
+       bmp.PutImage(0,round(ofsy),imgGrid,dmFastBlend);
+-      ofsy += sizey;
++      ofsy := ofsy + sizey;
+     end;
+     imgGrid.Free;
+ 
+@@ -261,7 +261,7 @@ begin
+     for xb := 1 to ceil(bmp.Width/sizex) do
+     begin
+       bmp.PutImage(round(ofsx),0,imgGrid,dmFastBlend);
+-      ofsx += sizex;
++      ofsx := ofsx + sizex;
+     end;
+     imgGrid.Free;
+ end;
+@@ -568,8 +568,8 @@ var
+ 
+   function adjustDiff(ref,v1,v2: integer): integer;
+   begin
+-    v1 -= ref;
+-    v2 -= ref;
++    v1 := v1 - ref;
++    v2 := v2 - ref;
+     result := v1+v2;
+   end;
+ 
+@@ -810,8 +810,8 @@ begin
+       xm1 := (AMask.Width-0.5)-xm1;
+       xm2 := (AMask.Width-0.5)-xm2;
+     end;
+-    x1 -= 0.5;
+-    x2 += AMask.Width-0.5;
++    x1 := x1 - 0.5;
++    x2 := x2 + AMask.Width-0.5;
+     y := (AMask.Height-1)/2;
+     if kind in[akTail,akNone,akTip] then w *= 2;
+     AMask.DrawLineAntialias(x1,y,x2,y,BGRAWhite,w);
+@@ -1132,9 +1132,9 @@ begin
+       for xb := 0 to bmp.Width-1 do
+       begin
+         alpha := p^.red/255; inc(p);
+-        xsum += xb*alpha;
+-        ysum += yb*alpha;
+-        asum += alpha;
++        xsum := xsum + xb*alpha;
++        ysum := ysum + yb*alpha;
++        asum := asum + alpha;
+       end;
+     end;
+     if asum = 0 then
+diff --git a/lazpaint/uimagelist.pas b/lazpaint/uimagelist.pas
+index 5f17bb2..2890dad 100644
+--- a/lazpaint/uimagelist.pas
++++ b/lazpaint/uimagelist.pas
+@@ -970,8 +970,8 @@ begin
+    begin
+      SelRect:=StringGrid1.Selection;
+      StringGrid1.MoveColRow(False,SelRect.Bottom+1,SelRect.Top);
+-     SelRect.Top += 1;
+-     SelRect.Bottom += 1;
++     SelRect.Top := SelRect.Top + 1;
++     SelRect.Bottom := SelRect.Bottom + 1;
+      StringGrid1.Selection:=SelRect;
+      EnsureGridRectVisible(SelRect);
+    end;
+@@ -985,8 +985,8 @@ begin
+   begin
+     SelRect:=StringGrid1.Selection;
+     StringGrid1.MoveColRow(False,SelRect.Top-1,SelRect.Bottom);
+-    SelRect.Top -= 1;
+-    SelRect.Bottom -= 1;
++    SelRect.Top := SelRect.Top - 1;
++    SelRect.Bottom := SelRect.Bottom - 1;
+     StringGrid1.Selection:=SelRect;
+     EnsureGridRectVisible(SelRect);
+   end;
+diff --git a/lazpaint/uimagepreview.pas b/lazpaint/uimagepreview.pas
+index e4de164..ef26db3 100644
+--- a/lazpaint/uimagepreview.pas
++++ b/lazpaint/uimagepreview.pas
+@@ -397,7 +397,7 @@ begin
+     if (totalHeight > Bitmap.Height) and (Bitmap.Width > 8+VolatileScrollBarSize) and
+       (Bitmap.Height > VolatileThumbSize) then
+     begin
+-      availableWidth -= VolatileScrollBarSize;
++      availableWidth := availableWidth - VolatileScrollBarSize;
+       FScrollbar := TVolatileScrollBar.Create(availableWidth,0,VolatileScrollBarSize,Bitmap.Height,sbVertical,
+                                               scrollPos,0,maxScroll);
+       totalHeight := TryMenuLayout(availableWidth, 1, 0);
+@@ -413,7 +413,7 @@ begin
+   begin
+     availableWidth := Bitmap.Width;
+     if Assigned(FScrollbar) then
+-      availableWidth -= VolatileScrollBarSize;
++      availableWidth := availableWidth - VolatileScrollBarSize;
+   end;
+ 
+   if FSelectedMenuIndex >= length(FImageMenu) then
+@@ -465,7 +465,7 @@ begin
+     y := IconArea.Top;
+     sw := IconArea.Right-x;
+     sh := IconArea.Bottom-y;
+-    y -= scrollPos;
++    y := y - scrollPos;
+ 
+     if IsLoopCount then
+     begin
+@@ -495,7 +495,7 @@ begin
+       if FAnimatedGif.LoopCount = 0 then
+         iconCaption += rsInfinity
+       else
+-        iconCaption += inttostr(FAnimatedGif.LoopCount);
++        iconCaption := iconCaption + inttostr(FAnimatedGif.LoopCount);
+     end else
+     begin
+        if Assigned(FAnimatedGif) then
+@@ -604,11 +604,11 @@ begin
+     FImageMenu[i].Area := rect(x,y,colRight-2,y+sh+4);
+     FImageMenu[i].IconArea := rect(x+2,y+2,x+2+sw,y+2+sh);
+ 
+-    y += sh+4;
++    y := y + sh+4;
+     if y+2 > result then result := y+2;
+     if (y+2 > ABottom) and (currentCol+1 < AColCount) then
+     begin
+-      currentCol += 1;
++      currentCol := currentCol + 1;
+       ComputeColumn;
+     end;
+   end;
+diff --git a/lazpaint/umainformlayout.pas b/lazpaint/umainformlayout.pas
+index b5f7008..f893086 100644
+--- a/lazpaint/umainformlayout.pas
++++ b/lazpaint/umainformlayout.pas
+@@ -593,7 +593,7 @@ begin
+   result := Rect(0,0,FForm.ClientWidth,FForm.ClientHeight);
+ 
+   if Assigned(FMenu) then
+-    result.top += FMenu.ToolbarsHeight;
++    result.top := result.top + FMenu.ToolbarsHeight;
+   if AStage = lsAfterTopToolbar then exit;
+ 
+   if FToolBoxDocking = twLeft then result.Left += FPanelToolBox.Width else
+@@ -607,7 +607,7 @@ begin
+   if AStage = lsAfterDockedControlsPanel then exit;
+ 
+   if (AStage = lsAfterVerticalSplitter) and VerticalSplitterNeeded then
+-    result.Right -= DoScaleX(VerticalSplitterWidth, OriginalDPI);
++    result.Right := result.Right - DoScaleX(VerticalSplitterWidth, OriginalDPI);
+   if AStage = lsAfterVerticalSplitter then exit;
+ 
+   if StatusBarVisible then result.Bottom -= FStatusBar.Height;
+diff --git a/lazpaint/umenu.pas b/lazpaint/umenu.pas
+index 9df096e..01f1675 100644
+--- a/lazpaint/umenu.pas
++++ b/lazpaint/umenu.pas
+@@ -580,7 +580,7 @@ begin
+      for j := 0 to tb.ControlCount-1 do
+        if tb.Controls[j].Visible then
+          w := max(w, tb.Controls[j].Left + tb.Controls[j].Width);
+-     w += DoScaleX(4, OriginalDPI);
++     w := w + DoScaleX(4, OriginalDPI);
+      tb.Width := w;
+ 
+      if tb.Visible then
+@@ -588,7 +588,7 @@ begin
+        if curx+tb.Width > ClientWidth then
+        begin
+          curx := 0;
+-         cury += maxh;
++         cury := cury + maxh;
+          maxh := 0;
+        end;
+        tb.Left := curx;
+diff --git a/lazpaint/umyslv.pas b/lazpaint/umyslv.pas
+index 000ebb4..9b1e297 100644
+--- a/lazpaint/umyslv.pas
++++ b/lazpaint/umyslv.pas
+@@ -1007,8 +1007,8 @@ begin
+     if ViewStyle = vsIcon then
+       Delta *= FIconsPerLine
+     else
+-      Delta *= 2;
+-    FVerticalScrollPos -= Delta div 120;
++      Delta := Delta * 2;
++    FVerticalScrollPos := FVerticalScrollPos - Delta div 120;
+     if FVerticalScrollPos > FVScrollBar.Maximum then FVerticalScrollPos:= FVScrollBar.Maximum;
+     if FVerticalScrollPos < FVScrollBar.Minimum then FVerticalScrollPos:= FVScrollBar.Minimum;
+     FreeAndNil(FVScrollBar);
+diff --git a/lazpaint/upalettetoolbar.pas b/lazpaint/upalettetoolbar.pas
+index 0dcf528..289b9ce 100644
+--- a/lazpaint/upalettetoolbar.pas
++++ b/lazpaint/upalettetoolbar.pas
+@@ -979,7 +979,7 @@ begin
+         Bitmap.TextOut(x+w-Bitmap.TextSize(strKey).cx-DoScaleX(2, OriginalDPI),
+                        y+h-Bitmap.TextSize(strKey).cy, strKey, cSign, taLeftJustify);
+     end;
+-    y += h-1;
++    y := y + h-1;
+   end;
+   FPaletteColorRect.Bottom := y;
+ end;
+diff --git a/lazpaint/upython.pas b/lazpaint/upython.pas
+index 24314e9..6e8d539 100644
+--- a/lazpaint/upython.pas
++++ b/lazpaint/upython.pas
+@@ -314,7 +314,7 @@ function CheckPythonScriptSafe(AFilename: string; out ASafeModules, AUnsafeModul
+       SkipSpaces(idx);
+       subId := GetId(idx);
+       if subId = '' then exit(false); // syntax error
+-      AModuleName += '.' + subId;
++      AModuleName := AModuleName + '.' + subId;
+       SkipSpaces(idx);
+     end;
+     exit(true);
+@@ -471,7 +471,7 @@ begin
+   cmdPos := pos(#27, ALine);
+   if (cmdPos > 0) then
+   begin
+-    FLinePrefix += copy(ALine, 1, cmdPos-1);
++    FLinePrefix := FLinePrefix + copy(ALine, 1, cmdPos-1);
+     delete(ALine, 1, cmdPos-1);
+ 
+     idxParam := Pos(#29, ALine);
+@@ -635,7 +635,7 @@ begin
+   if Assigned(FOnError) then
+     FOnError(self, ALine)
+   else
+-    FErrorText += ALine+LineEnding;
++    FErrorText := FErrorText + ALine+LineEnding;
+ end;
+ 
+ function TPythonScript.GetPythonVersionMajor: integer;
+diff --git a/lazpaint/uraintype.pas b/lazpaint/uraintype.pas
+index 0f20461..24f7bc7 100644
+--- a/lazpaint/uraintype.pas
++++ b/lazpaint/uraintype.pas
+@@ -103,7 +103,7 @@ begin
+     for i := 0 to high(rainData) do
+     with rainData[i] do
+     begin
+-      x -= abs(FWind)*h/2;
++      x := x - abs(FWind)*h/2;
+       if random(1000) < iRainProba then
+       begin
+         active := true;
+@@ -132,8 +132,8 @@ begin
+   if active then
+   begin
+     delta := h*rainSpeed*elapsed;
+-    ystart += delta;
+-    yend += delta;
++    ystart := ystart + delta;
++    yend := yend + delta;
+     if ystart >= h then
+     begin
+       if random(1000) < iRainProba then
+@@ -148,10 +148,10 @@ begin
+     end;
+   end else
+   begin
+-    inactiveTime+= elapsed;
++    inactiveTime := inactiveTime + elapsed;
+     if inactiveTime > 0.5 then
+     begin
+-      inactiveTime -= 0.5;
++      inactiveTime := inactiveTime - 0.5;
+       if random(1000) < iRainProba then
+       begin
+         active := true;
+diff --git a/lazpaint/uraw.pas b/lazpaint/uraw.pas
+index 6e0fc7a..21e101f 100644
+--- a/lazpaint/uraw.pas
++++ b/lazpaint/uraw.pas
+@@ -70,7 +70,7 @@ begin
+   for i := low(RawFileExtensions) to high(RawFileExtensions) do
+   begin
+     if result <> '' then result += ';';
+-    result += RawFileExtensions[i].ext;
++    result := result + RawFileExtensions[i].ext;
+   end;
+ end;
+ 
+diff --git a/lazpaint/uscripting.pas b/lazpaint/uscripting.pas
+index 49857d8..7502b9d 100644
+--- a/lazpaint/uscripting.pas
++++ b/lazpaint/uscripting.pas
+@@ -540,7 +540,7 @@ var varName: string;
+     if inQuote <> #0 then result += [ieEndingQuoteNotFound];
+     subsetStr := copy(expr,start,cur-start);
+     s := TVariableSet.Create('');
+-    result += s.LoadFromVariablesAsString(subsetStr);
++    result := result + s.LoadFromVariablesAsString(subsetStr);
+     AddSubSet(varName, s);
+     if (cur <= length(expr)) and (expr[cur] = '}') then inc(cur);
+   end;
+@@ -1612,7 +1612,7 @@ begin
+   begin
+     if not (AListExpr[length(AListExpr)] = ']') then
+     begin
+-      result += [ieClosingBracketNotFound];
++      result := result + [ieClosingBracketNotFound];
+       cur := 2;
+     end else
+     begin
+diff --git a/lazpaint/uscripttype.pas b/lazpaint/uscripttype.pas
+index bd041c8..93eb2ed 100644
+--- a/lazpaint/uscripttype.pas
++++ b/lazpaint/uscripttype.pas
+@@ -236,7 +236,7 @@ begin
+       if expr[cur] = inQuote then inQuote := #0 else
+       if expr[cur] in[#13,#10] then
+       begin
+-        errors += [ieEndingQuoteNotFound];
++        errors := errors + [ieEndingQuoteNotFound];
+         break;
+       end;
+     end else
+@@ -474,7 +474,7 @@ begin
+     if e in AErrors then
+     begin
+       if result <> '' then result += ', ';
+-      result += InterpretationErrorToStr[e];
++      result := result + InterpretationErrorToStr[e];
+     end;
+ end;
+ 
+diff --git a/lazpaint/utiff.pas b/lazpaint/utiff.pas
+index f4ca435..6b0a492 100644
+--- a/lazpaint/utiff.pas
++++ b/lazpaint/utiff.pas
+@@ -581,7 +581,7 @@ end;
+ function TTiffRational.AsString: string;
+ begin
+   if Negative then result := '-' else result := '';
+-  result += IntToStr(Numerator)+'/'+IntToStr(Denominator);
++  result := result + IntToStr(Numerator)+'/'+IntToStr(Denominator);
+ end;
+ 
+ function TTiffRational.AsDouble: double;
+@@ -790,15 +790,15 @@ begin
+             if i > 0 then result += ', ';
+             case ValueType of
+             tvtByte,tvtWord,tvtLong:
+-              result += IntToStr(UnsignedValue[i]);
++              result := result + IntToStr(UnsignedValue[i]);
+             tvtSignedByte,tvtSignedWord,tvtSignedLongWord:
+-              result += IntToStr(SignedValue[i]);
++              result := result + IntToStr(SignedValue[i]);
+             tvtRational,tvtSignedRational:
+-              result += RationalValue[i].AsString;
++              result := result + RationalValue[i].AsString;
+             tvtSingle,tvtDouble:
+-              result += FloatToStr(DoubleValue[i]);
++              result := result + FloatToStr(DoubleValue[i]);
+             else
+-              result += '?';
++              result := result + '?';
+             end;
+           end;
+         if ValueCount <> 1 then result += ']';
+@@ -1272,7 +1272,7 @@ begin
+   with Entry[i]^ do
+   begin
+     if i > 0 then result += ','+LineEnding;
+-    result += Name+': '+StringValue;
++    result := result + Name+': '+StringValue;
+   end;
+ end;
+ 
+@@ -1533,7 +1533,7 @@ var
+ begin
+   Result:='Count: '+IntToStr(Count);
+   for i := 0 to Count-1 do
+-    result += ','+LineEnding+'Image'+inttostr(i+1)+': {'+Entry[i].ToString+'}';
++    result := result + ','+LineEnding+'Image'+inttostr(i+1)+': {'+Entry[i].ToString+'}';
+ end;
+ 
+ function TTiff.GetBiggestImage: TTiffImageDirectory;
+diff --git a/lazpaintcontrols/lcsuperformulaoriginal.pas b/lazpaintcontrols/lcsuperformulaoriginal.pas
+index a4b2d80..f6cf819 100644
+--- a/lazpaintcontrols/lcsuperformulaoriginal.pas
++++ b/lazpaintcontrols/lcsuperformulaoriginal.pas
+@@ -453,9 +453,9 @@ begin
+   r := 0;
+   for i := 0 to SizePrecision-1 do
+   begin
+-    r += ComputeR(i * factor, a, b, m, n1, n2, n3);
++    r := r + ComputeR(i * factor, a, b, m, n1, n2, n3);
+   end;
+-  r /= SizePrecision;
++  r := r / SizePrecision;
+   result := r;
+ end;
+ 
+diff --git a/lazpaintcontrols/lctoolbars.pas b/lazpaintcontrols/lctoolbars.pas
+index 7646e01..a1ed358 100644
+--- a/lazpaintcontrols/lctoolbars.pas
++++ b/lazpaintcontrols/lctoolbars.pas
+@@ -59,17 +59,17 @@ begin
+       if (x+Width > AToolbar.Width) and AToolbar.Wrapable then
+       begin
+         x := AToolbar.Indent;
+-        y += AToolbar.ButtonHeight;
++        y := y + AToolbar.ButtonHeight;
+       end;
+       Left := x;
+       Top := y;
+-      x += Width;
++      x := x + Width;
+     end;
+     if (AToolbar.Controls[i] is TToolButton) and
+       TToolButton(AToolbar.Controls[i]).Wrap then
+     begin
+       x := AToolbar.Indent;
+-      y += AToolbar.ButtonHeight;
++      y := y + AToolbar.ButtonHeight;
+     end;
+   end;
+   AToolbar.EndUpdate;
+@@ -88,8 +88,8 @@ begin
+     if r.Right > result.cx then result.cx := r.Right;
+     if r.Bottom > result.cy then result.cy := r.Bottom;
+   end;
+-  result.cx += APadding;
+-  result.cy += APadding;
++  result.cx := result.cx + APadding;
++  result.cy := result.cy + APadding;
+ end;
+ 
+ procedure SetToolbarImages(AToolbar: TToolbar; AImages: TImageList; HorizPadding: integer; VertPadding: integer);
+@@ -279,7 +279,7 @@ begin
+   begin
+     AButtons[i].Left := x;
+     AButtons[i].Visible:= true;
+-    x += toolbar.ButtonWidth;
++    x := x + toolbar.ButtonWidth;
+   end;
+   toolbar.EndUpdate;
+ end;
+diff --git a/lazpaintcontrols/lcvectormultishape.pas b/lazpaintcontrols/lcvectormultishape.pas
+index 5da1cf2..38c2f8c 100644
+--- a/lazpaintcontrols/lcvectormultishape.pas
++++ b/lazpaintcontrols/lcvectormultishape.pas
+@@ -904,7 +904,7 @@ var
+ begin
+   result := [];
+   for i := 0 to FShapes.Count-1 do
+-    result += FShapes[i].Fields;
++    result := result + FShapes[i].Fields;
+ end;
+ 
+ constructor TVectorMultiselection.Create(AContainer: TVectorOriginal);
+diff --git a/lazpaintcontrols/lcvectorpolyshapes.pas b/lazpaintcontrols/lcvectorpolyshapes.pas
+index fadeb5f..b15dfee 100644
+--- a/lazpaintcontrols/lcvectorpolyshapes.pas
++++ b/lazpaintcontrols/lcvectorpolyshapes.pas
+@@ -817,7 +817,7 @@ begin
+     segmentLen := VectLen(u);
+     if segmentLen > 0 then
+     begin
+-      u *= 1/segmentLen;
++      u := u * (1/segmentLen);
+       segmentPos := (FMousePos-Points[i])**u;
+       if (segmentPos > 0) and (segmentPos< segmentLen) then
+       begin
+@@ -1214,7 +1214,7 @@ begin
+     else if (FAddingPoint and (i = PointCount-1) and (GetLoopPointCount > 1)) then
+     begin
+       FPoints[i].editorIndex := -1;
+-      FCenterPoint += Points[i];
++      FCenterPoint := FCenterPoint + Points[i];
+       inc(nbTotal);
+     end
+     else
+@@ -1223,7 +1223,7 @@ begin
+         FPoints[i].editorIndex := AEditor.AddPoint(Points[i], @OnMovePoint, false)
+       else
+         FPoints[i].editorIndex := AEditor.AddFixedPoint(Points[i], false);
+-      FCenterPoint += Points[i];
++      FCenterPoint := FCenterPoint + Points[i];
+       if i = HoverPoint then
+         AEditor.PointHighlighted[FPoints[i].editorIndex] := true;
+       inc(nbTotal);
+@@ -1345,14 +1345,14 @@ begin
+         yMargin := (abs(AMatrix[2,1])+abs(AMatrix[2,2]))*PenWidth*0.5;
+         if LineCap = pecSquare then
+         begin
+-          xMargin *= sqrt(2);
+-          yMargin *= sqrt(2);
++          xMargin := xMargin * sqrt(2);
++          yMargin := yMargin * sqrt(2);
+         end;
+         result := GetPointsBoundsF(pts);
+-        result.Left -= xMargin;
+-        result.Top -= yMargin;
+-        result.Right += xMargin;
+-        result.Bottom += yMargin;
++        result.Left := result.Left - xMargin;
++        result.Top := result.Top - yMargin;
++        result.Right := result.Right + xMargin;
++        result.Bottom := result.Bottom + yMargin;
+       end else
+       begin
+         if GetBackVisible or (rboAssumeBackFill in AOptions) then fillBounds := GetPointsBoundsF(pts)
+@@ -1453,7 +1453,7 @@ begin
+         begin
+           if not pts[i-1].IsEmpty and (LineCap <> pecFlat) then penLength += penWidth/2*zoomFactor;
+         end else
+-          penLength += VectLen(pts[i]-pts[i-1]);
++          penLength := penLength + VectLen(pts[i]-pts[i-1]);
+       end;
+     penSurface := penLength*PenWidth*zoomFactor;
+   end else penSurface := 0;
+diff --git a/lazpaintcontrols/lcvectorrectshapes.pas b/lazpaintcontrols/lcvectorrectshapes.pas
+index 2dafcce..78f9870 100644
+--- a/lazpaintcontrols/lcvectorrectshapes.pas
++++ b/lazpaintcontrols/lcvectorrectshapes.pas
+@@ -1094,10 +1094,10 @@ begin
+       begin
+         xMargin := (abs(AMatrix[1,1])+abs(AMatrix[1,2]))*PenWidth*0.5;
+         yMargin := (abs(AMatrix[2,1])+abs(AMatrix[2,2]))*PenWidth*0.5;
+-        result.Left -= xMargin;
+-        result.Top -= yMargin;
+-        result.Right += xMargin;
+-        result.Bottom += yMargin;
++        result.Left := result.Left - xMargin;
++        result.Top := result.Top - yMargin;
++        result.Right := result.Right + xMargin;
++        result.Bottom := result.Bottom + yMargin;
+       end else
+       begin
+         pts := ComputeStroke(GetAffineBox(AMatrix, false).AsPolygon, true, AMatrix);
+@@ -1253,10 +1253,10 @@ begin
+   if GetPenVisible then
+   begin
+     zoom := (VectLen(AMatrix[1,1],AMatrix[2,1])+VectLen(AMatrix[1,2],AMatrix[2,2]))/2;
+-    result.Left -= zoom*PenWidth/2;
+-    result.Right += zoom*PenWidth/2;
+-    result.Top -= zoom*PenWidth/2;
+-    result.Bottom += zoom*PenWidth/2;
++    result.Left := result.Left - zoom*PenWidth/2;
++    result.Right := result.Right + zoom*PenWidth/2;
++    result.Top := result.Top - zoom*PenWidth/2;
++    result.Bottom := result.Bottom + zoom*PenWidth/2;
+   end;
+ end;
+ 
+@@ -1399,10 +1399,10 @@ begin
+     begin
+       xMargin := (abs(AMatrix[1,1])+abs(AMatrix[1,2]))*PenWidth*0.5;
+       yMargin := (abs(AMatrix[2,1])+abs(AMatrix[2,2]))*PenWidth*0.5;
+-      result.Left -= xMargin;
+-      result.Top -= yMargin;
+-      result.Right += xMargin;
+-      result.Bottom += yMargin;
++      result.Left := result.Left - xMargin;
++      result.Top := result.Top - yMargin;
++      result.Right := result.Right + xMargin;
++      result.Bottom := result.Bottom + yMargin;
+     end;
+   end;
+ end;
+diff --git a/lazpaintcontrols/lcvectortextshapes.pas b/lazpaintcontrols/lcvectortextshapes.pas
+index 2c4ae16..1703ad0 100644
+--- a/lazpaintcontrols/lcvectortextshapes.pas
++++ b/lazpaintcontrols/lcvectortextshapes.pas
+@@ -1852,7 +1852,7 @@ begin
+ 
+   tl := GetTextLayout;
+   sourceRectF := RectF(-pad,0,tl.AvailableWidth+pad,min(tl.TotalTextHeight,tl.AvailableHeight));
+-  m *= GetVerticalAlignMatrix(tl);
++  m := m * GetVerticalAlignMatrix(tl);
+ 
+   if CanHaveRenderStorage then
+   begin
+@@ -2131,10 +2131,10 @@ begin
+     lenU := VectLen(u);
+     if lenU<>0 then u *= (1/lenU);
+     margin := FontEmHeight;
+-    u *= margin;
+-    ab.TopLeft -= u;
+-    ab.TopRight += u;
+-    ab.BottomLeft -= u;
++    u := u * margin;
++    ab.TopLeft := ab.TopLeft - u;
++    ab.TopRight := ab.TopRight + u;
++    ab.BottomLeft := ab.BottomLeft - u;
+     result := ab.RectBoundsF;
+   end
+   else
+diff --git a/use/bgracontrols b/use/bgracontrols
+--- a/use/bgracontrols
++++ b/use/bgracontrols
+@@ -1 +1 @@
+-Subproject commit 20dbed8ca89620721dc3028c221c91609db53fe2
++Subproject commit 20dbed8ca89620721dc3028c221c91609db53fe2-dirty

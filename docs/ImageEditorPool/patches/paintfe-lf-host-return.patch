@@ -1,0 +1,849 @@
+diff --git a/src/app.rs b/src/app.rs
+index 3affd26..8133098 100644
+--- a/src/app.rs
++++ b/src/app.rs
+@@ -33,6 +33,7 @@ include!("app/ops.rs");
+ include!("app/panels.rs");
+ include!("app/plugins.rs");
+ include!("app/automation.rs");
++include!("app/host_return.rs");
+ 
+ #[cfg(test)]
+ mod bug_review_tests;
+diff --git a/src/app/bootstrap.rs b/src/app/bootstrap.rs
+index f28e054..3d63a8d 100644
+--- a/src/app/bootstrap.rs
++++ b/src/app/bootstrap.rs
+@@ -398,6 +398,9 @@ impl PaintFEApp {
+             close_initial_blank: !startup_files.is_empty() && create_canvas_on_startup,
+             pending_startup_files: startup_files,
+             pending_open_paths: HashSet::new(),
++            host_return: None,
++            host_return_finished: false,
++            host_return_exporting: false,
+             prev_ctrl_c_down: false,
+             prev_ctrl_x_down: false,
+             prev_ctrl_v_down: false,
+diff --git a/src/app/host_return.rs b/src/app/host_return.rs
+new file mode 100644
+index 0000000..fb482bf
+--- /dev/null
++++ b/src/app/host_return.rs
+@@ -0,0 +1,234 @@
++impl PaintFEApp {
++    /// Attach host-application handoff configuration. Called once from `main`
++    /// when `--return-output` is present.
++    pub fn set_host_return(&mut self, config: crate::host_return::HostReturnConfig) {
++        self.host_return = Some(config);
++        self.host_return_finished = false;
++        self.host_return_exporting = false;
++    }
++
++    /// Whether this process was launched in host-return mode.
++    pub(crate) fn host_return_enabled(&self) -> bool {
++        self.host_return.is_some()
++    }
++
++    /// The "完成并返回" action can run once the startup image has finished
++    /// loading and no save/export job is currently in flight.
++    fn host_return_ready(&self) -> bool {
++        self.host_return.is_some()
++            && !self.host_return_finished
++            && !self.host_return_exporting
++            && self.active_project().is_some()
++            && self.pending_io_ops == 0
++            && !self.save_file_dialog.open
++            && self.save_jobs.is_empty()
++            && self.save_sequence.is_none()
++            && !self.processing_busy()
++            && !self.document_modal_open()
++    }
++
++    fn write_host_return_meta(
++        &self,
++        config: &crate::host_return::HostReturnConfig,
++        status: &str,
++        output: Option<&std::path::Path>,
++        format: Option<&str>,
++        dimensions: Option<(u32, u32)>,
++        bytes: Option<u64>,
++        message: &str,
++    ) {
++        let source = self
++            .active_project()
++            .and_then(|project| project.path.as_ref())
++            .map(|path| path.to_string_lossy().into_owned());
++        let now_ms = std::time::SystemTime::now()
++            .duration_since(std::time::UNIX_EPOCH)
++            .map(|duration| duration.as_millis() as u64)
++            .unwrap_or(0);
++        let payload = serde_json::json!({
++            "version": 1,
++            "status": status,
++            "output": output.map(|path| path.to_string_lossy().into_owned()),
++            "source": source,
++            "format": format,
++            "width": dimensions.map(|(width, _)| width),
++            "height": dimensions.map(|(_, height)| height),
++            "bytes": bytes,
++            "message": message,
++            "unix_ms": now_ms,
++        });
++        let bytes = match serde_json::to_vec_pretty(&payload) {
++            Ok(bytes) => bytes,
++            Err(error) => {
++                log_info!("HostReturn: meta serialization failed — {error}");
++                return;
++            }
++        };
++        let meta_path = &config.meta_path;
++        if let Some(parent) = meta_path
++            .parent()
++            .filter(|parent| !parent.as_os_str().is_empty())
++            && let Err(error) = std::fs::create_dir_all(parent)
++        {
++            log_info!(
++                "HostReturn: failed to create meta directory '{}' — {error}",
++                parent.display()
++            );
++            return;
++        }
++        let file_name = meta_path
++            .file_name()
++            .and_then(|name| name.to_str())
++            .unwrap_or("return-meta.json");
++        let tmp_path = meta_path.with_file_name(format!(
++            ".{file_name}.{}.tmp",
++            std::process::id()
++        ));
++        let write_result = std::fs::write(&tmp_path, &bytes).and_then(|_| {
++            std::fs::rename(&tmp_path, meta_path).or_else(|_| {
++                // Windows rename does not replace an existing file; Unix rename
++                // above is already atomic and never enters this fallback.
++                let _ = std::fs::remove_file(meta_path);
++                std::fs::rename(&tmp_path, meta_path)
++            })
++        });
++        if let Err(error) = write_result {
++            let _ = std::fs::remove_file(&tmp_path);
++            log_info!(
++                "HostReturn: failed to write meta '{}' — {error}",
++                meta_path.display()
++            );
++        }
++    }
++
++    /// If the user closes the editor window before pressing "完成并返回",
++    /// report cancellation to the host without modifying the source image.
++    pub(crate) fn host_return_cancel_if_needed(&mut self) {
++        let Some(config) = self.host_return.clone() else {
++            return;
++        };
++        if self.host_return_finished {
++            return;
++        }
++        self.host_return_finished = true;
++        self.write_host_return_meta(
++            &config,
++            "cancelled",
++            None,
++            None,
++            None,
++            None,
++            "window closed before return",
++        );
++        log_info!("HostReturn: cancelled by closing window");
++    }
++
++    /// Explicit "取消并返回" button: report cancellation immediately and close
++    /// the editor without exporting or touching the source image.
++    pub(crate) fn cancel_host_return(&mut self, ctx: &egui::Context) {
++        let Some(config) = self.host_return.clone() else {
++            return;
++        };
++        if self.host_return_finished {
++            return;
++        }
++        self.host_return_finished = true;
++        self.write_host_return_meta(
++            &config,
++            "cancelled",
++            None,
++            None,
++            None,
++            None,
++            "cancelled by user",
++        );
++        log_info!("HostReturn: cancelled by user");
++        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
++    }
++
++    /// Flatten and export the active document to the host-requested output
++    /// path, write the status JSON, then close the editor window.
++    pub(crate) fn perform_host_return(&mut self, ctx: &egui::Context) {
++        if !self.host_return_ready() {
++            return;
++        }
++        let Some(config) = self.host_return.clone() else {
++            return;
++        };
++
++        self.finish_pending_line_edit();
++        if self.paste_overlay.is_some() {
++            self.commit_paste_overlay(false);
++        }
++
++        if let Some(parent) = config
++            .output_path
++            .parent()
++            .filter(|parent| !parent.as_os_str().is_empty())
++            && let Err(error) = std::fs::create_dir_all(parent)
++        {
++            self.filter_error = Some(format!(
++                "返回应用失败：无法创建输出目录（{error}）"
++            ));
++            return;
++        }
++
++        let Some(project) = self.active_project_mut() else {
++            return;
++        };
++
++        project.canvas_state.ensure_all_text_layers_rasterized();
++        let width = project.canvas_state.width;
++        let height = project.canvas_state.height;
++        let resolution = project.canvas_state.resolution;
++        let prepared = crate::io::prepare_export_image(&project.canvas_state);
++
++        let action = crate::components::dialogs::SaveAction {
++            path: config.output_path.clone(),
++            options: crate::io::export::ExportOptions {
++                format: config.format,
++                quality: config.quality,
++                ..Default::default()
++            },
++        };
++
++        self.host_return_exporting = true;
++        let result = write_save_atomically(
++            &action,
++            SavePayload::Image(prepared, resolution),
++        );
++        self.host_return_exporting = false;
++
++        match result {
++            Ok(()) => {
++                let bytes = std::fs::metadata(&config.output_path)
++                    .ok()
++                    .map(|metadata| metadata.len());
++                self.host_return_finished = true;
++                self.write_host_return_meta(
++                    &config,
++                    "ok",
++                    Some(&config.output_path),
++                    Some(config.format.extension()),
++                    Some((width, height)),
++                    bytes,
++                    "",
++                );
++                log_info!(
++                    "HostReturn: exported {}x{} {} ({} bytes) to '{}'",
++                    width,
++                    height,
++                    config.format.extension(),
++                    bytes.unwrap_or(0),
++                    config.output_path.display()
++                );
++                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
++            }
++            Err(error) => {
++                let message = format!("返回应用失败：{error}");
++                log_info!("HostReturn: export failed — {message}");
++                self.filter_error = Some(message);
++            }
++        }
++    }
++}
+\ No newline at end of file
+diff --git a/src/app/runtime/update/dialogs_menu.rs b/src/app/runtime/update/dialogs_menu.rs
+index 85a668f..74d97a7 100644
+--- a/src/app/runtime/update/dialogs_menu.rs
++++ b/src/app/runtime/update/dialogs_menu.rs
+@@ -57,6 +57,18 @@ impl PaintFEApp {
+                                 self.projects.iter().any(Project::needs_save);
+                             if self.assets.menu_item_shortcut_enabled(ui, Icon::MenuFileSaveAll, &t!("menu.file.save_all"), any_dirty, &menu_kb, crate::config::keybindings::BindableAction::SaveAll).clicked() { self.execute_menu_command(ctx, crate::config::keybindings::BindableAction::SaveAll); ui.close(); }
+                         }
++                        if self.host_return_enabled() {
++                            ui.separator();
++                            let can_return = self.host_return_ready();
++                            if ui.add_enabled(can_return, egui::Button::new("完成并返回")).on_hover_text("导出当前图片并返回主应用（Ctrl+Enter）").clicked() {
++                                self.perform_host_return(ctx);
++                                ui.close();
++                            }
++                            if ui.add_enabled(true, egui::Button::new("取消并返回")).on_hover_text("放弃本次编辑并返回主应用").clicked() {
++                                self.cancel_host_return(ctx);
++                                ui.close();
++                            }
++                        }
+                         ui.separator();
+                         if self.assets.menu_item_shortcut_enabled(ui, Icon::MenuFileInfo, &t!("menu.file.info"), has_project, &menu_kb, crate::config::keybindings::BindableAction::Menu(crate::config::commands::MenuCommand::FileInfo)).clicked() { self.execute_menu_command(ctx, crate::config::keybindings::BindableAction::Menu(crate::config::commands::MenuCommand::FileInfo)); ui.close(); }
+                         if self.assets.menu_item_shortcut_enabled(ui, Icon::Duplicate, &t!("menu.file.duplicate"), has_project, &menu_kb, crate::config::keybindings::BindableAction::Menu(crate::config::commands::MenuCommand::FileDuplicate)).clicked() { self.execute_menu_command(ctx, crate::config::keybindings::BindableAction::Menu(crate::config::commands::MenuCommand::FileDuplicate)); ui.close(); }
+@@ -560,6 +572,38 @@ impl PaintFEApp {
+                         self.handle_save(ctx.input(|i| i.time));
+                     }
+ 
++                    if self.host_return_enabled() {
++                        let can_return = self.host_return_ready();
++                        let text = if can_return {
++                            egui::RichText::new("完成并返回")
++                                .strong()
++                                .color(egui::Color32::WHITE)
++                        } else {
++                            egui::RichText::new("完成并返回")
++                        };
++                        let button = egui::Button::new(text).min_size(egui::vec2(92.0, 24.0));
++                        let button = if can_return {
++                            button
++                                .fill(self.theme.accent)
++                                .stroke(egui::Stroke::new(1.0, self.theme.accent_strong))
++                        } else {
++                            button.fill(self.theme.button_bg)
++                        };
++                        let response = ui
++                            .add_enabled(can_return, button)
++                            .on_hover_text("导出当前图片并返回主应用（Ctrl+Enter）");
++                        if response.clicked() {
++                            self.perform_host_return(ctx);
++                        }
++                        if ui
++                            .add_enabled(true, egui::Button::new("取消并返回").min_size(egui::vec2(92.0, 24.0)))
++                            .on_hover_text("放弃本次编辑并返回主应用")
++                            .clicked()
++                        {
++                            self.cancel_host_return(ctx);
++                        }
++                    }
++
+                     ui.separator();
+ 
+                     // === Undo/Redo ===
+diff --git a/src/app/runtime/update/input_shortcuts.rs b/src/app/runtime/update/input_shortcuts.rs
+index da34521..47601d7 100644
+--- a/src/app/runtime/update/input_shortcuts.rs
++++ b/src/app/runtime/update/input_shortcuts.rs
+@@ -282,6 +282,12 @@ impl PaintFEApp {
+             self.settings.keybindings.discard_pending_presses(ctx);
+         }
+         if !modal_open && !is_rebinding && !panel_keyboard_focus {
++            // Host-return mode: Ctrl+Enter = "完成并返回" (export + close).
++            if self.host_return_enabled()
++                && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Enter))
++            {
++                self.perform_host_return(ctx);
++            }
+             let editing_document_text = self.tools_panel.active_tool == Tool::Text
+                 && self.tools_panel.text_state.is_editing;
+             let mut layer_paste_handled = false;
+diff --git a/src/app/runtime/update/lifecycle_async.rs b/src/app/runtime/update/lifecycle_async.rs
+index 12d8aa9..20953ca 100644
+--- a/src/app/runtime/update/lifecycle_async.rs
++++ b/src/app/runtime/update/lifecycle_async.rs
+@@ -11,11 +11,16 @@ impl PaintFEApp {
+         self.apply_workspace_command(ctx);
+         // --- Dynamic window title: "PaintFE - <project name>[*]" ---
+         {
++            let app_label = if self.host_return_enabled() {
++                "PaintFE-LF · 宿主编辑模式"
++            } else {
++                "PaintFE"
++            };
+             let title = if let Some(project) = self.projects.get(self.active_project_index) {
+                 let dirty = if project.is_dirty { "*" } else { "" };
+-                format!("PaintFE - {}{}", project.name, dirty)
++                format!("{app_label} - {}{}", project.name, dirty)
+             } else {
+-                "PaintFE".to_string()
++                app_label.to_string()
+             };
+             // Only send when it changed: every ViewportCommand requests a
+             // repaint in egui 0.35, so an unconditional send each frame keeps
+@@ -27,28 +32,34 @@ impl PaintFEApp {
+         }
+ 
+         // --- Intercept OS window-close button ---
+-        // If the user hasn't yet confirmed the exit dialog, cancel the close and show it.
++        // Host-return sessions close immediately: either the edited image was
++        // already exported, or closing the window means cancel and must report
++        // `status: "cancelled"` without showing unsaved-changes prompts.
+         if ctx.input(|i| i.viewport().close_requested()) {
+-            self.finish_pending_line_edit();
+-            let current_time = ctx.input(|i| i.time);
+-            self.persist_window_state_if_changed(current_time, true);
+-            if !self.save_jobs.is_empty() {
+-                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+-                if !self.force_exit && self.save_sequence.is_none() && self.save_warning.is_none() {
+-                    self.pending_exit = true;
+-                }
+-            } else if self.save_sequence.is_some()
+-                || self.save_warning.is_some()
+-                || self.save_file_dialog.open
+-            {
+-                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+-            } else if self.force_exit {
+-                // Already confirmed — let eframe proceed with the close.
+-            } else if self.settings.confirm_on_exit {
+-                let dirty_count = self.projects.iter().filter(|p| p.is_dirty).count();
+-                if dirty_count > 0 {
++            if self.host_return_enabled() {
++                self.host_return_cancel_if_needed();
++            } else {
++                self.finish_pending_line_edit();
++                let current_time = ctx.input(|i| i.time);
++                self.persist_window_state_if_changed(current_time, true);
++                if !self.save_jobs.is_empty() {
+                     ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+-                    self.pending_exit = true;
++                    if !self.force_exit && self.save_sequence.is_none() && self.save_warning.is_none() {
++                        self.pending_exit = true;
++                    }
++                } else if self.save_sequence.is_some()
++                    || self.save_warning.is_some()
++                    || self.save_file_dialog.open
++                {
++                    ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
++                } else if self.force_exit {
++                    // Already confirmed — let eframe proceed with the close.
++                } else if self.settings.confirm_on_exit {
++                    let dirty_count = self.projects.iter().filter(|p| p.is_dirty).count();
++                    if dirty_count > 0 {
++                        ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
++                        self.pending_exit = true;
++                    }
+                 }
+             }
+         }
+diff --git a/src/app/types.rs b/src/app/types.rs
+index 1483ad7..73c2868 100644
+--- a/src/app/types.rs
++++ b/src/app/types.rs
+@@ -335,6 +335,11 @@ pub struct PaintFEApp {
+     /// should be auto-closed once the first real file finishes loading.
+     close_initial_blank: bool,
+ 
++    // Host-application handoff mode (--return-output / --return-meta)
++    host_return: Option<crate::host_return::HostReturnConfig>,
++    host_return_finished: bool,
++    host_return_exporting: bool,
++
+     prev_ctrl_c_down: bool,
+     prev_ctrl_x_down: bool,
+     prev_ctrl_v_down: bool,
+diff --git a/src/host_return.rs b/src/host_return.rs
+new file mode 100644
+index 0000000..add3c59
+--- /dev/null
++++ b/src/host_return.rs
+@@ -0,0 +1,243 @@
++//! Host-application handoff mode ("完成并返回").
++//!
++//! A host application launches this customized PaintFE build with:
++//!
++//! ```text
++//! PaintFE <input-image> --return-output <edited-image> [--return-meta <status.json>]
++//! ```
++//!
++//! The editor shows a "完成并返回" button in the top toolbar (and accepts
++//! Ctrl+Enter). Clicking it flattens and exports the active document to
++//! `--return-output`, writes a small status JSON file, and closes the window so
++//! the host application can pick up the result. Closing the window without
++//! pressing the button writes `status: "cancelled"` and never touches the
++//! source image.
++//!
++//! The return flags are intentionally ignored unless `--return-output` is
++//! present, keeping normal standalone PaintFE launches unchanged.
++
++use crate::components::dialogs::SaveFormat;
++use std::path::{Path, PathBuf};
++
++pub const FLAG_OUTPUT: &str = "--return-output";
++pub const FLAG_META: &str = "--return-meta";
++pub const FLAG_FORMAT: &str = "--return-format";
++pub const FLAG_QUALITY: &str = "--return-quality";
++
++/// True for flags whose following argument is a value (not a positional image path).
++pub fn is_value_flag(flag: &str) -> bool {
++    matches!(flag, FLAG_OUTPUT | FLAG_META | FLAG_FORMAT | FLAG_QUALITY)
++}
++
++/// Parsed host-return configuration. `format` and `quality` always have
++/// concrete values by the time this struct is built.
++#[derive(Clone, Debug)]
++pub struct HostReturnConfig {
++    pub output_path: PathBuf,
++    pub meta_path: PathBuf,
++    pub format: SaveFormat,
++    pub quality: u8,
++}
++
++impl HostReturnConfig {
++    /// Parse the host-return flags from the process command line.
++    /// Returns `Ok(None)` for a normal PaintFE launch.
++    pub fn parse_from_env() -> Result<Option<Self>, String> {
++        Self::parse_from_args(std::env::args().skip(1))
++    }
++
++    pub fn parse_from_args<I>(args: I) -> Result<Option<Self>, String>
++    where
++        I: IntoIterator<Item = String>,
++    {
++        let args: Vec<String> = args.into_iter().collect();
++        let mut output: Option<PathBuf> = None;
++        let mut meta: Option<PathBuf> = None;
++        let mut format_arg: Option<String> = None;
++        let mut quality_arg: Option<String> = None;
++        let mut saw_return_flag = false;
++
++        let mut index = 0;
++        while index < args.len() {
++            let raw = &args[index];
++            let (flag, inline_value) = match raw.split_once('=') {
++                Some((name, value)) if name.starts_with("--") => (name, Some(value.to_string())),
++                _ => (raw.as_str(), None),
++            };
++            if !is_value_flag(flag) {
++                index += 1;
++                continue;
++            }
++            saw_return_flag = true;
++            let value = match inline_value {
++                Some(value) => value,
++                None => {
++                    index += 1;
++                    if index >= args.len() {
++                        return Err(format!("{flag} requires a value"));
++                    }
++                    args[index].clone()
++                }
++            };
++            if value.is_empty() {
++                return Err(format!("{flag} requires a non-empty value"));
++            }
++            match flag {
++                FLAG_OUTPUT => output = Some(PathBuf::from(value)),
++                FLAG_META => meta = Some(PathBuf::from(value)),
++                FLAG_FORMAT => format_arg = Some(value),
++                FLAG_QUALITY => quality_arg = Some(value),
++                _ => unreachable!(),
++            }
++            index += 1;
++        }
++
++        let Some(output_path) = output else {
++            if saw_return_flag {
++                return Err(format!(
++                    "{FLAG_OUTPUT} is required when using host-return flags"
++                ));
++            }
++            return Ok(None);
++        };
++
++        let format = match format_arg {
++            Some(name) => parse_format_name(&name).ok_or_else(|| {
++                format!(
++                    "unsupported {FLAG_FORMAT} value '{name}' (use png/jpeg/webp/bmp/tga/ico/tiff/gif/jxl/avif/heic)"
++                )
++            })?,
++            None => format_from_path(&output_path)?,
++        };
++        if matches!(format, SaveFormat::Pfe | SaveFormat::Psd) {
++            return Err(
++                "return output must be a flat image format (png/jpeg/webp/bmp/tga/ico/tiff/gif/jxl/avif/heic); .pfe/.psd are not supported"
++                    .to_string(),
++            );
++        }
++
++        let quality = match quality_arg {
++            Some(raw) => raw
++                .parse::<u8>()
++                .ok()
++                .filter(|value| (1..=100).contains(value))
++                .ok_or_else(|| format!("{FLAG_QUALITY} must be an integer from 1 to 100"))?,
++            None => 90,
++        };
++
++        let meta_path = meta.unwrap_or_else(|| {
++            let mut name = output_path
++                .file_name()
++                .unwrap_or_else(|| std::ffi::OsStr::new("return"))
++                .to_os_string();
++            name.push(".meta.json");
++            output_path.with_file_name(name)
++        });
++
++        Ok(Some(Self {
++            output_path,
++            meta_path,
++            format,
++            quality,
++        }))
++    }
++}
++
++/// Parse an explicit format name accepted by `--return-format`.
++pub fn parse_format_name(name: &str) -> Option<SaveFormat> {
++    match name.trim().to_ascii_lowercase().as_str() {
++        "png" => Some(SaveFormat::Png),
++        "jpg" | "jpeg" => Some(SaveFormat::Jpeg),
++        "webp" => Some(SaveFormat::Webp),
++        "bmp" => Some(SaveFormat::Bmp),
++        "tga" => Some(SaveFormat::Tga),
++        "ico" => Some(SaveFormat::Ico),
++        "tiff" | "tif" => Some(SaveFormat::Tiff),
++        "gif" => Some(SaveFormat::Gif),
++        "jxl" => Some(SaveFormat::Jxl(Default::default())),
++        "avif" => Some(SaveFormat::Avif),
++        "heic" | "heif" => Some(SaveFormat::Heic),
++        _ => None,
++    }
++}
++
++/// Infer the return format from the output path extension.
++pub fn format_from_path(path: &Path) -> Result<SaveFormat, String> {
++    let extension = path
++        .extension()
++        .and_then(|ext| ext.to_str())
++        .ok_or_else(|| {
++            format!(
++                "return output '{}' has no extension; add one (e.g. .png) or pass {FLAG_FORMAT}",
++                path.display()
++            )
++        })?;
++    parse_format_name(extension).ok_or_else(|| {
++        format!(
++            "unsupported return output extension '.{extension}' for '{}'; use png/jpeg/webp/bmp/tga/ico/tiff/gif/jxl/avif/heic or pass {FLAG_FORMAT}",
++            path.display()
++        )
++    })
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn args(values: &[&str]) -> Vec<String> {
++        values.iter().map(|value| value.to_string()).collect()
++    }
++
++    #[test]
++    fn normal_launch_returns_none() {
++        assert!(
++            HostReturnConfig::parse_from_args(args(&["photo.png", "--other", "x"]))
++                .unwrap()
++                .is_none()
++        );
++    }
++
++    #[test]
++    fn parses_output_and_defaults() {
++        let config = HostReturnConfig::parse_from_args(args(&[
++            "photo.png",
++            "--return-output",
++            "/tmp/edited.png",
++        ]))
++        .unwrap()
++        .unwrap();
++        assert_eq!(config.output_path, PathBuf::from("/tmp/edited.png"));
++        assert_eq!(config.meta_path, PathBuf::from("/tmp/edited.png.meta.json"));
++        assert_eq!(config.format, SaveFormat::Png);
++        assert_eq!(config.quality, 90);
++    }
++
++    #[test]
++    fn parses_equals_form_and_explicit_options() {
++        let config = HostReturnConfig::parse_from_args(args(&[
++            "--return-output=/tmp/edited.jpg",
++            "--return-meta=/tmp/status.json",
++            "--return-quality=82",
++        ]))
++        .unwrap()
++        .unwrap();
++        assert_eq!(config.output_path, PathBuf::from("/tmp/edited.jpg"));
++        assert_eq!(config.meta_path, PathBuf::from("/tmp/status.json"));
++        assert_eq!(config.format, SaveFormat::Jpeg);
++        assert_eq!(config.quality, 82);
++    }
++
++    #[test]
++    fn rejects_missing_output_or_bad_quality() {
++        assert!(HostReturnConfig::parse_from_args(args(&["--return-meta", "m.json"])).is_err());
++        assert!(
++            HostReturnConfig::parse_from_args(args(&[
++                "--return-output",
++                "out.png",
++                "--return-quality",
++                "101"
++            ]))
++            .is_err()
++        );
++    }
++}
+\ No newline at end of file
+diff --git a/src/io.rs b/src/io.rs
+index d2ae981..573dd2f 100644
+--- a/src/io.rs
++++ b/src/io.rs
+@@ -1589,11 +1589,19 @@ impl PreparedExportImage {
+ }
+ 
+ pub fn prepare_export_image(state: &CanvasState) -> PreparedExportImage {
+-    if let Some(deep_adjusted) = adjusted_deep_export(state) {
+-        return deep_adjusted;
+-    }
+-    if let Some(deep) = exact_single_layer_deep_export(state) {
+-        return deep;
++    // A live tool preview (for example an in-progress brush stroke or a
++    // half-committed stroke) is composited on top of the layers by
++    // `state.composite()`, but the deep-pixel fast paths below only look at
++    // `layer.deep_pixels`.  Skipping them while a preview is present makes
++    // sure "finish and return" never drops the user's latest edits.
++    let has_live_preview = state.preview_layer.is_some() && !state.preview_clear_pending;
++    if !has_live_preview {
++        if let Some(deep_adjusted) = adjusted_deep_export(state) {
++            return deep_adjusted;
++        }
++        if let Some(deep) = exact_single_layer_deep_export(state) {
++            return deep;
++        }
+     }
+ 
+     let composite = state.composite();
+diff --git a/src/ipc.rs b/src/ipc.rs
+index df908bf..4a2273f 100644
+--- a/src/ipc.rs
++++ b/src/ipc.rs
+@@ -39,6 +39,7 @@ pub fn collect_startup_files() -> Vec<PathBuf> {
+                 || arg == "--quality"
+                 || arg == "-q"
+                 || arg == "--tiff-compression"
++                || crate::host_return::is_value_flag(arg)
+             {
+                 skip_next = true;
+             }
+diff --git a/src/lib.rs b/src/lib.rs
+index 73354e9..733a20f 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -21,6 +21,7 @@ pub mod config;
+ pub mod document;
+ pub mod experimental;
+ pub mod gpu;
++pub mod host_return;
+ pub mod io;
+ pub mod ipc;
+ pub mod linux_key_probe;
+diff --git a/src/main.rs b/src/main.rs
+index ce4dbad..7cf0503 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -209,6 +209,17 @@ fn main_inner() -> Result<(), eframe::Error> {
+ 
+     // -- GUI mode -----------------------------------------------------
+ 
++    // Host-application handoff mode: when `--return-output` is present the
++    // window exposes a "完成并返回" button that exports the edited image and
++    // writes a status JSON file for the host application.
++    let host_return = match paintfe::host_return::HostReturnConfig::parse_from_env() {
++        Ok(config) => config,
++        Err(error) => {
++            eprintln!("PaintFE: {error}");
++            std::process::exit(2);
++        }
++    };
++
+     #[cfg(target_os = "linux")]
+     {
+         // Backend policy:
+@@ -278,38 +289,45 @@ fn main_inner() -> Result<(), eframe::Error> {
+     }
+     let startup_files = ipc::collect_startup_files();
+ 
+-    // Single-instance: if another PaintFE GUI is already running, send the
+-    // file paths to it via named pipe and exit this process.
+-    if ipc::try_send_to_existing(&startup_files) {
+-        std::process::exit(0);
+-    }
+-
+     // We are the first instance — start the IPC listener so future
+-    // invocations can send their file paths to us.
++    // invocations can send their file paths to us. Host-return sessions are
++    // explicitly independent: each host-launched editor must have its own
++    // process and return channel, even if a normal PaintFE window is open.
+     let ipc_window = std::sync::Arc::new(std::sync::Mutex::new(
+         None::<std::sync::Weak<winit::window::Window>>,
+     ));
+-    let ipc_receiver = ipc::start_listener({
+-        let ipc_window = ipc_window.clone();
+-        move || {
+-            let window = ipc_window
+-                .lock()
+-                .ok()
+-                .and_then(|slot| slot.as_ref().and_then(std::sync::Weak::upgrade));
+-            if let Some(window) = window {
+-                #[cfg(target_os = "windows")]
+-                {
+-                    // Winit owns the window state. Restoring from the launching
+-                    // process can leave its renderer suspended.
+-                    if window.is_minimized() == Some(true) {
+-                        window.set_minimized(false);
++    let ipc_receiver = if host_return.is_some() {
++        let (_unused_sender, receiver) = std::sync::mpsc::channel();
++        receiver
++    } else {
++        // Single-instance: if another PaintFE GUI is already running, send the
++        // file paths to it via named pipe and exit this process.
++        if ipc::try_send_to_existing(&startup_files) {
++            std::process::exit(0);
++        }
++
++        ipc::start_listener({
++            let ipc_window = ipc_window.clone();
++            move || {
++                let window = ipc_window
++                    .lock()
++                    .ok()
++                    .and_then(|slot| slot.as_ref().and_then(std::sync::Weak::upgrade));
++                if let Some(window) = window {
++                    #[cfg(target_os = "windows")]
++                    {
++                        // Winit owns the window state. Restoring from the launching
++                        // process can leave its renderer suspended.
++                        if window.is_minimized() == Some(true) {
++                            window.set_minimized(false);
++                        }
++                        window.focus_window();
+                     }
+-                    window.focus_window();
++                    window.request_redraw();
+                 }
+-                window.request_redraw();
+             }
+-        }
+-    });
++        })
++    };
+     drop(profile);
+ 
+     // Load application icon (window title bar, taskbar, Alt+Tab)
+@@ -428,7 +446,11 @@ fn main_inner() -> Result<(), eframe::Error> {
+             }
+             #[cfg(target_os = "windows")]
+             set_windows_app_icons(cc);
+-            Ok(Box::new(PaintFEApp::new(cc, startup_files, ipc_receiver)))
++            let mut app = PaintFEApp::new(cc, startup_files, ipc_receiver);
++            if let Some(config) = host_return {
++                app.set_host_return(config);
++            }
++            Ok(Box::new(app))
+         }),
+     );
+     if (preferred_backend.is_some() || startup_settings.preferred_gpu != "Auto")
