@@ -1,0 +1,33 @@
+# Z-PicEditor
+
+Z-PicEditor 是基于 miniPaint 5.0.1 改造的日常图片编辑器（MIT）。支持浏览器/WebView 本地运行，也可通过 MCP 无界面处理图片。
+
+## 启动 Web 界面
+
+```bash
+python3 scripts/z_picedit.py --open tests/assets/sample.png
+# 默认 http://127.0.0.1:8765/index.html
+```
+
+宿主嵌入使用 `index.html?zhost=1`，监听 `window.message` 的 `{type:'z-picedit:result', fileName, mime, blob}`。
+
+## 页面 API
+
+- `window.miniPaint.open(source, {name})`：打开图片
+- `window.ZPicEditor.action(name)`：open / resize / rotate_left / rotate_right / flip_h / flip_v / levels / vibrance
+- `window.ZPicEditor.exportBlob(type, quality)`：导出 PNG/JPG/WEBP Blob
+- `window.ZPicEditor.exportDataURL(type, quality)`：导出 Data URL
+- `window.ZPicEditor.finish()`：触发完成并导出/返回
+
+## MCP stdio 服务
+
+命令：`python3 mcp/z_picedit_mcp.py`（依赖 Pillow）
+
+工具：
+
+1. `z_picedit_info`：读取图片尺寸/格式/模式/大小
+2. `z_picedit_edit_image`：单图裁剪、调整大小、旋转（顺时针）、翻转、亮度/对比度/饱和度/锐度、格式转换
+3. `z_picedit_batch_edit`：批量编辑
+4. `z_picedit_presets`：常用尺寸预设
+
+编辑顺序：EXIF 校正 → 裁剪 → 调整大小 → 旋转 → 翻转 → 色彩调整 → 保存。调整值为百分比增量（0 不变）。
