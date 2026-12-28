@@ -1,11 +1,11 @@
 # Z-PicEditor
 
-Z-PicEditor is a practical everyday image editor built on [miniPaint 5.0.1](https://github.com/viliusle/miniPaint) (MIT). It is designed to be embedded into desktop/host apps and to provide a simple local editing workflow: open image, resize, rotate/flip, basic tone adjustments, and export.
+Z-PicEditor is a practical everyday image editor built on [miniPaint 5.0.1](https://github.com/viliusle/miniPaint) (MIT). It is a dual-mode independent tool project: use it directly as a standalone editor to open, edit and save images, or invoke it as an API/host-callable editor embedded into another app.
 
 ## Highlights
 
 - Branded top quick bar: Open, Resize, Rotate Left/Right, Flip H/V, Levels, Vibrance.
-- **Finish & Export** button (PNG/JPG/WEBP). In host mode (`?zhost=1`) it becomes **Finish & Return** and posts `{type:'z-picedit:result', fileName, mime, blob}` to the parent window.
+- **Finish & Save / Finish & Return** button (PNG/JPG/WEBP). Standalone mode saves via download (`Ctrl+S`); in host mode (`?zhost=1`) it becomes **Finish & Return** and posts `{type:'z-picedit:result', fileName, mime, blob}` to the parent window.
 - **Interactive host window**: the host-located window opens as a dedicated Chromium app window with a fixed top bar containing **Finish & Return** and **Cancel & Return**; returning writes the image/meta and closes the window automatically.
 - Retains miniPaint editing capabilities: layers, selections, brushes, crop, filters, history.
 - **Pascal/Lazarus host bridge**: `host/z-picedit-host` + `pascal/ZPicEditorHost.pas` using the standard `--return-output/--return-meta` protocol, with no WebKit dependency.
@@ -14,8 +14,19 @@ Z-PicEditor is a practical everyday image editor built on [miniPaint 5.0.1](http
 
 ## Quick Start
 
+Standalone tool (Linux/macOS; on Windows double-click `z-piceditor.cmd`):
+
 ```bash
+./z-piceditor tests/assets/sample.png
+# or
 python3 scripts/z_picedit.py --open tests/assets/sample.png
+```
+
+The launcher prefers a dedicated Chromium app window (1440×900, no address bar) and falls back to the default browser; pass `--no-app` to force a normal browser tab. In standalone mode, edit and click **Finish & Save** (or `Ctrl+S`).
+
+API / host-callable mode: run the Host Bridge or WebView integration below, or start the MCP server:
+
+```bash
 python3 mcp/z_picedit_mcp.py
 ```
 

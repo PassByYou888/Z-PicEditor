@@ -135,7 +135,7 @@
 				toast('已导出并发送回宿主：' + name);
 			} else {
 				downloadBlob(blob, name);
-				toast(hostMode ? '已导出：' + name : '已导出：' + name);
+				toast('已保存：' + name);
 			}
 			window.dispatchEvent(new CustomEvent('z-picedit-finish', {
 				detail: { fileName: name, mime: blob.type, size: blob.size }
@@ -195,10 +195,10 @@
 		});
 		exportBar.appendChild(format);
 
-		var finishBtn = createElement('button', 'zpe-finish', window.parent !== window ? '完成并返回' : '完成并导出');
+		var finishBtn = createElement('button', 'zpe-finish', window.parent !== window ? '完成并返回' : '完成并保存');
 		finishBtn.id = 'zpe-finish';
 		finishBtn.type = 'button';
-		finishBtn.title = '导出当前编辑结果（Ctrl+Shift+E）';
+		finishBtn.title = '保存当前编辑结果（Ctrl+S / Ctrl+Shift+E）';
 		finishBtn.addEventListener('click', function () {
 			finish().catch(function () {});
 		});
@@ -210,11 +210,16 @@
 
 		// Keep attributes visible when the current tool has parameters
 		window.addEventListener('keydown', function (e) {
-			if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'e') {
+			if (!(e.ctrlKey || e.metaKey)) return;
+			var key = String(e.key || '').toLowerCase();
+			var standaloneSave = window.parent === window && !e.shiftKey && key === 's';
+			var quickExport = e.shiftKey && key === 'e';
+			if (standaloneSave || quickExport) {
 				e.preventDefault();
+				e.stopImmediatePropagation();
 				finish().catch(function () {});
 			}
-		});
+		}, true);
 	}
 
 	function brandTitle() {

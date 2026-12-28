@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.2 (2026-12-28)
+
+- Repositioned Z-PicEditor as a dual-mode product: a standalone image editing tool (open, edit, save directly) and an API/host-callable editor (Host Bridge, iframe/WebView, page API, MCP) for apps that integrate it.
+- Added `--app/--no-app` to the standalone launcher: defaults to a dedicated Chromium app window (1440×900, no address bar) when Chromium/Chrome/Edge is available, with normal browser fallback; a positional image path is now accepted directly.
+- Standalone quick-bar primary button now reads「完成并保存」and saves the edited image via browser download; added Ctrl+S shortcut in standalone mode (Ctrl+Shift+E remains available). Host/embedded mode keeps「完成并返回」.
+- Added top-level launchers `z-piceditor` (Linux/macOS) and `z-piceditor.cmd` (Windows), included in the portable release zip.
+- Updated README/PRODUCT/UI_DESIGN/verification/llms.txt to document the two independent usage modes and website tools-category positioning.
+
 ## v0.2.1 (2026-12-28)
 
 - Host wrapper (`z-picedit-host.html`): added a fixed top-bar primary「完成并返回」button wired to the embedded `ZPicEditor.finish()`; both finish and cancel now auto-close the editor window after returning to the host (with a success/cancel overlay fallback).

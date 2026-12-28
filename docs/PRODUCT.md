@@ -2,7 +2,12 @@
 
 ## 一句话定位
 
-Z-PicEditor 是给 Z 系宿主桌面应用直接嵌入的**日常图片编辑器**：轻量、界面友好、开箱即用，重点解决缩放、旋转、翻转、裁剪、基础调色与格式导出，不做 Photoshop 级复杂合成。
+Z-PicEditor 是**独立图片编辑器工具项目**，同时是**可被 API/宿主调用的图片编辑器**：既可以作为独立工具直接打开、编辑、保存，也可以接入其他 APP 作为内置编辑器。轻量、界面友好、开箱即用，重点解决缩放、旋转、翻转、裁剪、基础调色与格式保存，不做 Photoshop 级复杂合成。
+
+双形态边界：
+
+- **独立工具形态**：`z-piceditor` / `z-piceditor.cmd` 直接启动，默认独立 Chromium app 窗口，编辑器内「完成并保存」或 `Ctrl+S` 导出图片；不依赖宿主进程或集成代码。
+- **API/宿主调用形态**：Host Bridge（`--return-output/--return-meta`）、iframe/WebView `postMessage`、页面 API、MCP stdio；宿主调起后用户编辑并点「完成并返回」。
 
 ## 目标用户与场景
 
@@ -42,4 +47,5 @@ Z-PicEditor 是给 Z 系宿主桌面应用直接嵌入的**日常图片编辑器
 - 具备 PRODUCT / DESIGN / UI_DESIGN / verification / llms.txt / pmmake.pms。
 - v0.2.0：Host Bridge + Pascal/Lazarus 宿主单元 + ImageEditorPool 默认候选接入，真实端到端完成返回与宿主刷新。
 - v0.2.1：宿主顶栏固定「完成并返回 / 取消并返回」、独立 Chromium app 编辑窗口与返回后自动关闭；三编辑器池（Z-PicEditor / PaintFE-LF / LazPaint）统一交互式 GUI 编辑与完成/取消返回，真实画笔绘制 + 按钮点击 + 像素变化验证通过。
+- v0.2.2：明确定位为「独立工具 + API/宿主调用的编辑器」双形态项目；新增顶层启动脚本、独立 app 窗口启动与 `Ctrl+S` 保存，站点归入「工具与应用」分类。
 - 完成 GitHub/Gitee 发布、zpascal.net 透明推送、知识库回写、Z-UpdateCenter 登记更新。

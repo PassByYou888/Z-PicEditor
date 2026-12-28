@@ -17,7 +17,7 @@
 3. 校验顶部 8 个快捷按钮全部存在。
 4. 点击“调整大小”，弹出 miniPaint Resize 对话框；输入 480 并点击 Ok；画布变为 480×320。
 5. 点击“⇄ 水平翻转”，画布保持 480×320，图层历史增加 Flip Layer。
-6. 点击“完成并导出”，真实下载 `z-picedit-export.png`，输出图片为 480×320 PNG。
+6. 点击“完成并保存”，真实下载 `z-picedit-export.png`，输出图片为 480×320 PNG。
 7. 调用 `window.ZPicEditor.exportDataURL('PNG')` 返回 `data:image/png;base64,...`。
 8. 页面 `pageerror` 数量为 0。
 

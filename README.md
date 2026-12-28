@@ -1,29 +1,39 @@
 # Z-PicEditor
 
-Z-PicEditor 是基于 [miniPaint 5.0.1](https://github.com/viliusle/miniPaint)（MIT）改造的**日常图片编辑器**，面向 Z 系桌面应用/宿主应用的内置图片编辑场景。它不是 Photoshop 替代品，而是把日常最高频的“打开图片 → 调整大小 → 旋转/翻转 → 基础调色 → 导出”集中到清晰、友好的界面中。
+Z-PicEditor 是基于 [miniPaint 5.0.1](https://github.com/viliusle/miniPaint)（MIT）改造的**日常图片编辑器**，是一个**双形态独立工具项目**：既能作为独立图片编辑器直接打开、编辑、保存，也能作为可被 API/宿主调用的编辑器集成到其他 APP 中。它不是 Photoshop 替代品，而是把日常最高频的“打开图片 → 调整大小 → 旋转/翻转 → 基础调色 → 保存”集中到清晰、友好的界面中。
+
+## 两种使用形态
+
+- **独立工具**：直接运行 `./z-piceditor`（Windows 双击 `z-piceditor.cmd`），或在命令行传图片路径打开；在编辑器内改图后点「完成并保存」（或 `Ctrl+S`）保存 PNG/JPG/WEBP，不需要宿主或集成代码。
+- **API/宿主调用的编辑器**：宿主 APP 通过 Host Bridge（标准 `--return-output/--return-meta` 协议）、iframe/WebView、页面 API 或 MCP 调起编辑器；用户编辑后点「完成并返回」交回宿主，取消则保留原图。
+- 两种形态共用同一套编辑器内核与界面；Z-PicEditor 在 zpascal.net 的「工具与应用」分类下独立展示。
 
 ## 核心能力
 
 - 顶部 **Z-PicEditor 快捷栏**：打开图片、调整大小、左转/右转、水平/垂直翻转、色阶、自然饱和度。
-- **完成并导出**：一键导出 PNG / JPG / WEBP；嵌入宿主（`?zhost=1`）时按钮变为“完成并返回”，通过 `postMessage` 回传 Blob。
+- **完成并保存 / 完成并返回**：独立模式一键保存 PNG / JPG / WEBP（`Ctrl+S`）；嵌入宿主（`?zhost=1`）时按钮变为「完成并返回」，通过 `postMessage` 回传 Blob。
 - 保留 miniPaint 的完整编辑能力：图层、选区、画笔、裁剪、滤镜、历史记录等。
 - **解析式交互宿主流程**：宿主点击按钮后弹出独立编辑器窗口（Chromium app 模式、无地址栏），用户直接在专业界面内编辑；窗口顶栏固定提供「完成并返回」「取消并返回」，完成后写回图片并自动关闭窗口，取消则不产出文件。
 - **Pascal/Lazarus 宿主桥接**：`host/z-picedit-host` + `pascal/ZPicEditorHost.pas`，按统一 `--return-output/--return-meta` 协议完成并返回，不依赖 WebKit。
 - 配套 **MCP stdio 服务**（Pillow 后端）：无界面裁剪、缩放、旋转、翻转、亮度/对比度/饱和度/锐度调整与批量编辑。
 - **本地运行**：Python 标准库静态服务器，图片不上传云端。
 
-## 快速开始
+## 快速开始（独立工具形态）
 
 ```bash
 cd Z-PicEditor
+./z-piceditor tests/assets/sample.png
+# 或者
 python3 scripts/z_picedit.py --open tests/assets/sample.png
 ```
 
-不带参数则打开空白编辑器：
+不带参数则打开空白编辑器（Linux/macOS 使用 `./z-piceditor`，Windows 使用 `z-piceditor.cmd`）：
 
 ```bash
-python3 scripts/z_picedit.py --port 8765
+./z-piceditor
 ```
+
+启动器默认寻找系统 Chromium/Chrome/Edge 并以独立 app 窗口（1440×900、无地址栏）打开编辑器；找不到时回退默认浏览器标签页。需要强制普通浏览器标签页时加 `--no-app`。
 
 MCP 依赖 Pillow（测试环境已安装 10.4.0）：
 

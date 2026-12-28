@@ -8,6 +8,7 @@ import http.server
 import os
 import socket
 import socketserver
+import shutil
 import subprocess
 import sys
 import threading
@@ -65,10 +66,56 @@ def pick_port(host: str, preferred: int) -> int:
     raise RuntimeError("No free local port available")
 
 
-def open_browser(url: str, browser: str | None) -> None:
-    if browser:
+def is_chromium_family(executable: str) -> bool:
+    name = Path(executable).name.lower()
+    return any(token in name for token in (
+        "chromium", "chrome", "google-chrome", "msedge", "microsoft-edge",
+    ))
+
+
+def find_system_chromium() -> str | None:
+    candidates = [
+        "chromium", "chromium-browser", "google-chrome", "google-chrome-stable",
+        "microsoft-edge", "microsoft-edge-stable",
+    ]
+    if os.name == "nt":
+        drive = os.environ.get("SystemDrive", "C:") + os.sep
+        pf = os.environ.get("ProgramFiles", os.path.join(drive, "Program Files"))
+        pf86 = os.environ.get("ProgramFiles(x86)", os.path.join(drive, "Program Files (x86)"))
+        candidates += [
+            os.path.join(pf, "Google", "Chrome", "Application", "chrome.exe"),
+            os.path.join(pf86, "Google", "Chrome", "Application", "chrome.exe"),
+            os.path.join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"),
+            os.path.join(pf, "Microsoft", "Edge", "Application", "msedge.exe"),
+        ]
+    for item in candidates:
+        found = shutil.which(item) if not os.path.isabs(item) else (item if os.path.exists(item) else None)
+        if found:
+            return found
+    return None
+
+
+def open_editor_window(url: str, browser: str | None, app_mode: bool) -> None:
+    """Open the standalone editor, preferring a dedicated Chromium app window."""
+    target = browser or find_system_chromium()
+    if target:
         try:
-            subprocess.Popen([browser, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if app_mode and is_chromium_family(target):
+                subprocess.Popen(
+                    [
+                        target,
+                        f"--app={url}",
+                        "--window-size=1440,900",
+                        "--no-first-run",
+                        "--disable-infobars",
+                        "--test-type",
+                        "--disable-features=TranslateUI",
+                    ],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+            else:
+                subprocess.Popen([target, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return
         except OSError:
             pass
@@ -79,14 +126,18 @@ def open_browser(url: str, browser: str | None) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Start Z-PicEditor local web editor")
+    parser = argparse.ArgumentParser(description="Start Z-PicEditor standalone tool or local web editor")
+    parser.add_argument("image", nargs="?", help="optional image to open on startup")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--open", dest="open_file", metavar="IMAGE", help="image to open on startup")
-    parser.add_argument("--no-browser", action="store_true", help="do not open a browser")
+    parser.add_argument("--no-browser", action="store_true", help="do not open an editor window")
+    parser.add_argument("--app", action=argparse.BooleanOptionalAction, default=True,
+                        help="prefer a dedicated Chromium app window (default: enabled; use --no-app for a normal browser tab)")
     parser.add_argument("--browser", default=os.environ.get("BROWSER"), help="browser executable to use")
     parser.add_argument("--print-url", action="store_true", help="print URL and exit after server starts")
     args = parser.parse_args()
+    open_file = args.open_file or args.image
 
     port = pick_port(args.host, args.port)
     handler = functools.partial(Handler, directory=str(ROOT))
@@ -94,8 +145,8 @@ def main() -> int:
     with socketserver.ThreadingTCPServer((args.host, port), handler) as httpd:
         url = f"http://{args.host}:{port}/index.html"
         query = []
-        if args.open_file:
-            p = Path(args.open_file).expanduser().resolve()
+        if open_file:
+            p = Path(open_file).expanduser().resolve()
             if p.exists():
                 Handler.open_file_path = p
                 query.append("open=1")
@@ -109,7 +160,10 @@ def main() -> int:
         if args.print_url:
             return 0
         if not args.no_browser:
-            threading.Thread(target=lambda: (time.sleep(0.4), open_browser(url, args.browser)), daemon=True).start()
+            threading.Thread(
+                target=lambda: (time.sleep(0.4), open_editor_window(url, args.browser, args.app)),
+                daemon=True,
+            ).start()
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:

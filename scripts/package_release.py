@@ -11,6 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 INCLUDE_FILES = [
     "index.html",
+    "z-piceditor",
+    "z-piceditor.cmd",
     "z-picedit.css",
     "z-picedit.js",
     "z-picedit-host.html",
@@ -52,7 +54,7 @@ def add_path(zf: zipfile.ZipFile, path: Path, arc_prefix: str) -> None:
 
 def write_member(zf: zipfile.ZipFile, path: Path, arcname: str) -> None:
     info = zipfile.ZipInfo.from_file(path, arcname)
-    if path.suffix in {".py", ".sh"} or path.name in {"z-picedit-host", "z-picedit"}:
+    if path.suffix in {".py", ".sh"} or path.name in {"z-picedit-host", "z-picedit", "z-piceditor"}:
         info.external_attr = (0o100755 << 16) | 0o022
     else:
         info.external_attr = (0o100644 << 16) | 0o022
@@ -62,7 +64,7 @@ def write_member(zf: zipfile.ZipFile, path: Path, arcname: str) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--version", default="0.2.1")
+    ap.add_argument("--version", default="0.2.2")
     ap.add_argument("--out-dir", default=str(ROOT / "release" / "dist"))
     args = ap.parse_args()
 

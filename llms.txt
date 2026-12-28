@@ -1,13 +1,19 @@
 # Z-PicEditor
 
-Z-PicEditor 是基于 miniPaint 5.0.1 改造的日常图片编辑器（MIT）。支持浏览器/WebView 本地运行，也可通过 MCP 无界面处理图片。
+Z-PicEditor 是基于 miniPaint 5.0.1 改造的日常图片编辑器（MIT）。它是双形态独立工具项目：既是可直接打开、编辑、保存的独立图片编辑器，也可通过 Host Bridge/iframe/MCP 被 API 或宿主应用调用。
 
-## 启动 Web 界面
+## 独立工具形态
 
 ```bash
-python3 scripts/z_picedit.py --open tests/assets/sample.png
-# 默认 http://127.0.0.1:8765/index.html
+./z-piceditor tests/assets/sample.png   # Windows: z-piceditor.cmd
+# 或 python3 scripts/z_picedit.py --open tests/assets/sample.png
 ```
+
+默认以独立 Chromium app 窗口（1440×900、无地址栏）打开；无 Chromium 时回退默认浏览器；`--no-app` 强制普通标签页。编辑器内点「完成并保存」或按 `Ctrl+S` 保存 PNG/JPG/WEBP。
+
+## API/宿主调用形态
+
+宿主通过下面的 Host Bridge、iframe/WebView 或 MCP 调用；用户编辑后点「完成并返回」。
 
 宿主嵌入可使用两种方式：
 
