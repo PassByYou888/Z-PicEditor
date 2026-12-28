@@ -46,6 +46,12 @@
   }
   .host-cancel:hover { background: #233153; }
   .host-cancel:disabled { opacity: .45; cursor: default; }
+  .host-finish {
+    height: 32px; padding: 0 15px; border-radius: 7px; border: 1px solid #2fbf71; background: #2fbf71;
+    color: #062515; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .host-finish:hover { background: #3fd184; }
+  .host-finish:disabled { opacity: .45; cursor: default; }
   .host-stage { position: relative; flex: 1 1 auto; min-height: 0; background: #0b1020; }
   .host-stage iframe { display: block; width: 100%; height: 100%; border: 0; background: #1d1f21; }
   .host-loading {
@@ -84,6 +90,7 @@
     <div class="host-sub" id="host-source">正在读取当前图片…</div>
     <div class="host-spacer"></div>
     <div class="host-pill" id="host-status"><span class="dot"></span><span id="host-status-text">编辑中</span></div>
+    <button class="host-finish" id="host-finish" type="button" disabled>完成并返回</button>
     <button class="host-cancel" id="host-cancel" type="button">取消并返回</button>
   </header>
   <main class="host-stage">
@@ -109,6 +116,7 @@
   var loading = document.getElementById('host-loading');
   var statusPill = document.getElementById('host-status');
   var statusText = document.getElementById('host-status-text');
+  var finishBtn = document.getElementById('host-finish');
   var cancelBtn = document.getElementById('host-cancel');
   var successBox = document.getElementById('host-success');
   var successDetail = document.getElementById('host-success-detail');
@@ -131,6 +139,39 @@
     }
   }).catch(function () {});
 
+  function editorReady() {
+    try {
+      var w = frame.contentWindow;
+      return !!(w && w.ZPicEditor && typeof w.ZPicEditor.finish === 'function');
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function refreshHostFinish() {
+    if (!finished && editorReady()) finishBtn.disabled = false;
+  }
+  window.setInterval(refreshHostFinish, 250);
+
+  finishBtn.addEventListener('click', function () {
+    if (finished || !editorReady()) return;
+    finishBtn.disabled = true;
+    try {
+      var p = frame.contentWindow.ZPicEditor.finish();
+      if (p && typeof p.catch === 'function') {
+        p.catch(function (err) {
+          finishBtn.disabled = false;
+          setStatus('导出失败', 'error');
+          console.error('[Z-PicEditor Host] finish failed:', err);
+        });
+      }
+    } catch (err) {
+      finishBtn.disabled = false;
+      setStatus('导出失败', 'error');
+      console.error('[Z-PicEditor Host] finish failed:', err);
+    }
+  });
+
   frame.addEventListener('load', function () {
     window.setTimeout(function () { loading.classList.add('hidden'); }, 500);
   });
@@ -140,6 +181,7 @@
     if (!data || data.type !== 'z-picedit:result' || !data.blob) return;
     if (finished) return;
     finished = true;
+    finishBtn.disabled = true;
     cancelBtn.disabled = true;
     setStatus('正在回传…');
     try {
@@ -157,10 +199,12 @@
       setStatus('已完成', 'done');
       var detail = '已返回 ' + (info.fileName || data.fileName) + '（' + Number(info.bytes || data.blob.size) + ' 字节）';
       if (info.width && info.height) detail += '，' + info.width + '×' + info.height;
-      successDetail.textContent = detail + '。可关闭此窗口，Pascal 宿主已收到结果并刷新预览。';
+      successDetail.textContent = detail + '。正在自动关闭编辑窗口，Pascal 宿主已收到结果并刷新预览。';
       successBox.classList.add('show');
+      window.setTimeout(function () { try { window.close(); } catch (e) {} }, 1500);
     } catch (err) {
       finished = false;
+      finishBtn.disabled = false;
       cancelBtn.disabled = false;
       setStatus('回传失败', 'error');
       successDetail.textContent = '回传失败：' + (err && err.message ? err.message : err);
@@ -171,12 +215,14 @@
   cancelBtn.addEventListener('click', function () {
     if (finished) return;
     finished = true;
+    finishBtn.disabled = true;
     cancelBtn.disabled = true;
     navigator.sendBeacon('/__zpe_cancel__', 'cancel');
     setStatus('已取消', 'error');
     successDetail.textContent = '已取消编辑并返回宿主，宿主将保留原图不变。';
     document.querySelector('.success-icon').textContent = '×';
     successBox.classList.add('show');
+    window.setTimeout(function () { try { window.close(); } catch (e) {} }, 1500);
   });
 
   successClose.addEventListener('click', function () {

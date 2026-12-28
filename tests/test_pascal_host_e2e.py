@@ -107,6 +107,9 @@ def main() -> int:
     try:
         wid = wait_for_window("图片编辑器选项池")
         time.sleep(0.6)
+        x(["xdotool", "windowactivate", "--sync", wid])
+        x(["xdotool", "windowraise", wid])
+        time.sleep(0.2)
         screenshot_window(wid, SHOTS / "06_pascal_host_demo_initial.png")
 
         # click「编辑图片」button in the Lazarus demo
@@ -152,7 +155,7 @@ def main() -> int:
                 timeout=15)
             editor.get_by_role("button", name="⇄ 水平翻转").click()
             page.wait_for_timeout(300)
-            editor.locator("#zpe-finish").click()
+            page.locator("#host-finish").click()
             page.wait_for_selector(".host-success.show", timeout=15000)
             assert "已返回" in page.inner_text(".host-success")
             browser.close()

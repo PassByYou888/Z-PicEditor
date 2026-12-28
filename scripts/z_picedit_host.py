@@ -225,15 +225,64 @@ class ThreadingServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
+def is_chromium_family(executable: str) -> bool:
+    name = Path(executable).name.lower()
+    return any(token in name for token in (
+        "chromium", "chrome", "google-chrome", "msedge", "microsoft-edge",
+    ))
+
+
+def find_system_chromium() -> str | None:
+    import shutil
+    candidates = [
+        "chromium", "chromium-browser", "google-chrome", "google-chrome-stable",
+        "microsoft-edge", "microsoft-edge-stable",
+    ]
+    if os.name == "nt":
+        drive = os.environ.get("SystemDrive", "C:") + os.sep
+        pf = os.environ.get("ProgramFiles", os.path.join(drive, "Program Files"))
+        pf86 = os.environ.get("ProgramFiles(x86)", os.path.join(drive, "Program Files (x86)"))
+        candidates += [
+            os.path.join(pf, "Google", "Chrome", "Application", "chrome.exe"),
+            os.path.join(pf86, "Google", "Chrome", "Application", "chrome.exe"),
+            os.path.join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"),
+            os.path.join(pf, "Microsoft", "Edge", "Application", "msedge.exe"),
+        ]
+    for item in candidates:
+        found = shutil.which(item) if not os.path.isabs(item) else (item if os.path.exists(item) else None)
+        if found:
+            return found
+    return None
+
+
 def open_browser(url: str, browser: str | None) -> None:
-    if browser:
+    """Open the editor as a dedicated window (Chromium app mode when available)."""
+    target = browser or find_system_chromium()
+    if target:
         try:
-            subprocess.Popen([browser, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if is_chromium_family(target):
+                subprocess.Popen(
+                    [
+                        target,
+                        f"--app={url}",
+                        "--window-size=1440,900",
+                        "--no-first-run",
+                        "--disable-infobars",
+                        "--test-type",
+                        "--disable-features=TranslateUI",
+                    ],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+            else:
+                # Custom launcher (tests pass a shell wrapper); keep URL as the single argument.
+                subprocess.Popen([target, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return
         except OSError:
             pass
     try:
-        webbrowser.open(url, new=2)
+        # Without a Chromium-family browser, ask for a new browser window.
+        webbrowser.open(url, new=1)
     except Exception:
         pass
 
